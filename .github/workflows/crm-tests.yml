@@ -1,0 +1,28 @@
+# Tests de synchronisation du CRM : vrais scripts, vrai SDK Firestore, émulateur local
+# et règles firestore.rules. Données inventées, aucun accès au projet Firebase réel.
+name: Tests CRM
+on:
+  push:
+    paths: ["assets/js/**", "index.html", "firestore.rules", "tests/crm/**", ".github/workflows/crm-tests.yml"]
+  pull_request:
+    paths: ["assets/js/**", "index.html", "firestore.rules", "tests/crm/**", ".github/workflows/crm-tests.yml"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Installation (mêmes outils que les tests du studio)
+        run: npm ci && npm i -g firebase-tools@14.27.0
+        working-directory: studio/tests/rules
+      - name: Synchronisation du CRM — tests sur l'émulateur
+        run: firebase --config ../../firebase.json emulators:exec --only firestore --project demo-crm "node --test --test-concurrency=1 $GITHUB_WORKSPACE/tests/crm/sync.test.mjs"
+        working-directory: studio/tests/rules

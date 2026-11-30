@@ -3,7 +3,7 @@
 // où une ancienne version mise en cache (CSS/JS) s'affichait tant que le
 // cache n'était pas invalidé manuellement. Le nom de cache est aussi changé
 // pour purger automatiquement l'ancien cache v5 chez tous les utilisateurs.
-const CACHE_NAME = 'sponsor-crm-cache-v24';
+const CACHE_NAME = 'sponsor-crm-cache-v25';
 const urlsToCache = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const urlsToCache = [
   './assets/js/calculations.js',
   './assets/js/core.js',
   './assets/js/auth.js',
+  './assets/js/sync-core.js',
   './assets/js/data-service.js',
   './assets/js/ui-render.js',
   './assets/js/ui-handlers.js',

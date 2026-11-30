@@ -88,6 +88,7 @@
   var _autoRunning = false;
   function tryAuto() {
     if (_autoRunning || !isAdmin()) return Promise.resolve();
+    if (window.CrmSync && CrmSync.locked()) return Promise.resolve();   // jamais pendant un chargement partiel
     var s = window.appState || {};
     if (!((s.clients || []).length || (s.transactions || []).length)) return Promise.resolve();   // données pas encore chargées
     _autoRunning = true;
@@ -127,23 +128,32 @@
       var txt = plan.map(function (p) { return p[1].length + ' ' + (LABELS[p[0]] || p[0]); }).join(', ');
       if (!confirm('Récupérer ' + total + ' élément(s) supprimés depuis la sauvegarde du ' + (rec.id.slice(0, 10)) + ' ?\n\n' + txt + '\n\nRien de ce qui existe déjà ne sera modifié.')) return;
       createSnapshot('pre-restore', 'Avant récupération').then(function () {
+        if (window.CrmSync && CrmSync.locked()) return toast('Récupération annulée : données pas encore chargées', 'error');
         var pend = pendingList();
+        // Un client récupéré revient avec sa dette de la sauvegarde, qui compte déjà les ventes et paiements
+        // de cette sauvegarde : on n'y ajoute que ceux qui ont été enregistrés depuis.
+        var back = {}, inSnap = {};
+        plan.forEach(function (p) { if (p[0] === 'clients') p[1].forEach(function (d) { back[d.id] = 1; }); });
+        ['transactions', 'payments'].forEach(function (c) { (rec.data[c] || []).forEach(function (d) { if (d && d.id) inSnap[c + d.id] = 1; }); });
+        var later = [];
+        ['transactions', 'payments'].forEach(function (c) { (appState[c] || []).forEach(function (d) { if (d && back[d.clientId] && !inSnap[c + d.id]) later.push([c, d]); }); });
+        function addToDebt(col, d) {
+          var cl = d.clientId ? (appState.clients || []).find(function (x) { return x.id === d.clientId; }) : null;
+          if (!cl || typeof adjustClientUnpaid !== 'function') return;
+          if (col === 'payments') adjustClientUnpaid(cl, -Number(d.amount || 0));
+          else if (col === 'transactions' && d.status !== 'problem' && !/^tx-emp-/.test(String(d.id || '')) && (!d.paid || d.paidAccount === 'avance')) adjustClientUnpaid(cl, Number(d.priceDzd || 0));
+          cl.updatedAt = Date.now();
+        }
         plan.forEach(function (p) {
           if (!Array.isArray(appState[p[0]])) appState[p[0]] = [];
           p[1].forEach(function (d) {
             appState[p[0]].push(d);
             // la dette du client suit les éléments récupérés (paiement : − ; vente non payée ou payée par avance : +)
-            try {
-              var cl = d.clientId ? (appState.clients || []).find(function (x) { return x.id === d.clientId; }) : null;
-              if (cl && typeof adjustClientUnpaid === 'function') {
-                if (p[0] === 'payments') adjustClientUnpaid(cl, -Number(d.amount || 0));
-                else if (p[0] === 'transactions' && d.status !== 'problem' && !/^tx-emp-/.test(String(d.id || '')) && (!d.paid || d.paidAccount === 'avance')) adjustClientUnpaid(cl, Number(d.priceDzd || 0));
-                cl.updatedAt = Date.now();
-              }
-            } catch (e) {}
+            if (!back[d.clientId]) addToDebt(p[0], d);
             for (var i = pend.length - 1; i >= 0; i--) if (pend[i].col === p[0] && pend[i].id === d.id) pend.splice(i, 1);
           });
         });
+        later.forEach(function (x) { addToDebt(x[0], x[1]); });
         if (typeof logActivity === 'function') logActivity('Sauvegarde : éléments récupérés', total + ' élément(s) depuis la sauvegarde du ' + rec.id.slice(0, 10) + ' (' + txt + ')');
         afterRestore(); renderCard();
         toast(total + ' élément(s) récupéré(s)', 'success');
@@ -159,6 +169,7 @@
       if (!confirm('⚠ REMPLACER TOUTES LES DONNÉES par la sauvegarde du ' + date + ' (' + rec.total + ' éléments) ?\n\nTout ce qui a été créé ou modifié depuis sera perdu (une copie de sécurité de l\'état actuel est faite avant).')) return;
       if (!confirm('Dernière confirmation : remplacer l\'état actuel par celui du ' + date + ' ?')) return;
       createSnapshot('pre-restore', 'Avant remplacement complet').then(function () {
+        if (window.CrmSync && CrmSync.locked()) return toast('Restauration annulée : données pas encore chargées', 'error');
         var pend = pendingList();
         COLLECTIONS.forEach(function (c) {
           var snap = (typeof filterSafeDocs === 'function') ? filterSafeDocs(rec.data[c] || [], c) : (rec.data[c] || []);

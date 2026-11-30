@@ -26,7 +26,8 @@
     'teamSetTitle', 'teamSetManager', 'teamSaveSettings', 'payrollLockMonth', 'payrollUnlockMonth', 'backupRestoreAll', 'backupRecoverMissing', 'backupNow', 'backupDelete', 'setMetaApiVersion', 'openNewClientModal'];
   var _blockedToast = 0;
   function blocked() { if (Date.now() - _blockedToast > 1500) { X.toast('Mode lecture seule : modification impossible', 'warning'); _blockedToast = Date.now(); } return false; }
-  MUTATORS.forEach(function (n) { X.wrap(n, function () { if (isReadOnly()) return blocked(); }); });
+  function loading() { if (Date.now() - _blockedToast > 1500) { X.toast('Données pas encore chargées : modification impossible pour l\'instant', 'warning'); _blockedToast = Date.now(); } return false; }
+  MUTATORS.forEach(function (n) { X.wrap(n, function () { if (isReadOnly()) return blocked(); if (window.CrmSync && CrmSync.locked()) return loading(); }); });
   // filet de sécurité : aucune sauvegarde pour une session lecture seule
   X.wrap('autoSave', function () { if (isReadOnly()) return false; });
   X.wrap('saveToCloud', function () { if (isReadOnly()) return false; });

@@ -192,7 +192,8 @@
     });
     return changed;
   }
-  X.wrap('recalculateFinanceBalances', null, function () { try { syncClientBalances(); freezeAndTotals(); } catch (e) { console.warn('FinanceCore clients', e); } });
+  // Jamais pendant un chargement partiel : la dette tomberait à 0 et sa date de début serait perdue.
+  X.wrap('recalculateFinanceBalances', null, function () { if (window.CrmSync && !CrmSync.computable()) return; try { syncClientBalances(); freezeAndTotals(); } catch (e) { console.warn('FinanceCore clients', e); } });
   // Les écrans lisent toujours un solde à jour (clôture, tableau du matin, ma finance, contrôle…)
   ['showTab', 'renderCurrentTab', 'autoSave'].forEach(function (n) { X.wrap(n, function () { try { if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances(); } catch (e) {} }); });
   // Fusion de doublons : le solde de départ de la fiche fusionnée passe sur la fiche conservée (appelé par crm.js).

@@ -1461,7 +1461,7 @@ window.changeTodoStatus = function(id, newStatus, currentType) {
        appState.transactions.push(newTx);
        if (!appState.sync) appState.sync = {};
        if (!appState.sync.pendingDeletions) appState.sync.pendingDeletions = [];
-       appState.sync.pendingDeletions.push({ col: 'todoTransactions', id: item.id });
+       appState.sync.pendingDeletions.push({ col: 'todoTransactions', id: item.id, movedTo: newTx.id });
        sourceArray.splice(itemIndex, 1);
        showToast(destStatus === 'active' ? 'Transaction validée' : 'Signalé comme PROBLÈME', destStatus === 'active' ? 'success' : 'warning');
     }
@@ -1472,7 +1472,7 @@ window.changeTodoStatus = function(id, newStatus, currentType) {
       appState.todoTransactions.push(newTodo);
       if (!appState.sync) appState.sync = {};
       if (!appState.sync.pendingDeletions) appState.sync.pendingDeletions = [];
-      appState.sync.pendingDeletions.push({ col: 'transactions', id: item.id });
+      appState.sync.pendingDeletions.push({ col: 'transactions', id: item.id, movedTo: newTodo.id });
       sourceArray.splice(itemIndex, 1);
       showToast(newStatus === 'pending' ? 'Remis en attente' : 'Marqué EN COURS', 'info');
     } else {
@@ -2257,17 +2257,38 @@ window.importLocalBackup = function(event) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = async function(e) {
     try {
       const result = JSON.parse(e.target.result);
-      if (typeof result === 'object' && result !== null) {
-        // Merge with current state or replace? Replace makes more sense for a backup restore
+      const cols = CrmSync.COLS.filter(c => result && Array.isArray(result[c]));
+      if (typeof result === 'object' && result !== null && cols.length) {
+        // L'import REMPLACE les listes présentes dans le fichier ; une liste absente du fichier n'est pas touchée.
         // Ces clés décrivent la session / l'état technique de CET appareil : elles ne font pas partie des données
-        const SKIP = new Set(['session', 'sync', 'ui', 'adminUid', 'currentTab', 'balances']);
+        const SKIP = new Set(['session', 'sync', 'ui', 'adminUid', 'currentTab', 'balances', 'syncQueue', 'syncTimer', 'lastUpdated']);
+        const clean = {}, removed = [];
         Object.keys(result).forEach(key => {
           if (SKIP.has(key)) return;
-          appState[key] = Array.isArray(result[key]) && typeof filterSafeDocs === 'function' ? filterSafeDocs(result[key], key) : result[key];
+          clean[key] = Array.isArray(result[key]) && typeof filterSafeDocs === 'function' ? filterSafeDocs(result[key], key) : result[key];
         });
+        const planRemovals = () => {
+          removed.length = 0;
+          cols.forEach(c => {
+            const keep = new Set(clean[c].map(d => String(d.id)));
+            (appState[c] || []).forEach(d => { if (d && d.id && !keep.has(String(d.id))) removed.push({ col: c, id: d.id }); });
+          });
+        };
+        planRemovals();
+        const total = cols.reduce((n, c) => n + clean[c].length, 0);
+        if (!confirm(`⚠ REMPLACER les données par ce fichier (${total} élément(s)) ?\n\n${removed.length} élément(s) actuel(s), absent(s) du fichier, seront SUPPRIMÉS.\n\nUne sauvegarde de sécurité est créée avant.`)) return;
+        // Sans sauvegarde de sécurité, on ne remplace rien.
+        try { await BackupCore.createSnapshot('pre-restore', 'Avant import d\'un fichier'); }
+        catch (err) { console.error(err); return showToast('Import annulé : impossible de créer la sauvegarde de sécurité', 'error'); }
+        if (CrmSync.locked()) return showToast('Import annulé : données pas encore chargées', 'error');
+        planRemovals();                                  // des données ont pu arriver entre-temps
+        Object.keys(clean).forEach(key => { appState[key] = clean[key]; });
+        if (!appState.sync) appState.sync = {};
+        appState.sync.pendingDeletions = removed.slice();
+        if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances();
         if (typeof autoSave === 'function') autoSave();
         if (typeof renderTables === 'function') renderTables();
         showToast('Sauvegarde restaurée avec succès !', 'success');
@@ -2278,10 +2299,10 @@ window.importLocalBackup = function(event) {
       console.error("Erreur d'importation:", err);
       showToast('Erreur lors de la lecture du fichier', 'error');
     }
-    // reset input
-    event.target.value = '';
   };
   reader.readAsText(file);
+  // reset input
+  event.target.value = '';
 };
 
 window.deleteTransaction = function(id) {

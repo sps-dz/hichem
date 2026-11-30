@@ -5,6 +5,7 @@ window.injectDemoData = function() {
     showToast("Mode Démo Activé - Les données ne sont pas sauvegardées sur le réseau.", "success");
     
     // 1. Couper les ponts avec Firebase pour éviter la pollution de la vraie BDD
+    if (window.CrmSync) CrmSync.disable();
     window.saveToCloud = async function() { console.log("Demo: saveToCloud intercepté."); };
     window.syncGranularToCloud = async function() { console.log("Demo: syncGranularToCloud intercepté."); };
     window.loadFromCloud = async function() { console.log("Demo: loadFromCloud intercepté."); };

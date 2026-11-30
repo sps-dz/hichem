@@ -124,146 +124,149 @@ window.loadFromLocalStorage = function() {
 };
 
 /**
- * Sauvegarde Cloud (Firestore)
+ * Synchronisation Cloud (Firestore) : le moteur est dans sync-core.js.
  */
-window.saveToCloud = async function() {
+function getSyncUid() {
+  const user = (typeof auth !== 'undefined' && auth) ? auth.currentUser : null;
+  return (user && user.uid) || (window.appState && appState.adminUid) || null;
+}
+let lastSyncToast = 0;
+function syncToast(message, type) {
+  if (Date.now() - lastSyncToast < 1500) return;
+  lastSyncToast = Date.now();
+  showToast(message, type);
+}
+
+/** Message à afficher dans le bandeau ; null si tout est envoyé. */
+function syncMessage(st) {
+  if (!window.CrmSync || !CrmSync.started()) return null;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (st.notStored) return { level: 'bad', text: 'La mémoire de ce navigateur est pleine : NE FERMEZ PAS cette page, des modifications ne sont pas encore envoyées.' };
+  if (st.blocked) return { level: 'bad', action: true, text: st.blocked + ' modification(s) refusée(s) par le serveur, non enregistrée(s) en ligne. Cliquez ici.' };
+  if (!st.ready) return { level: 'wait', text: offline ? 'Hors ligne : consultation seulement. Les modifications seront possibles au retour d\'Internet.' : 'Chargement des données… Les modifications sont bloquées pour l\'instant.' };
+  if (st.pending) return { level: 'wait', text: st.pending + ' modification(s) gardée(s) sur cet appareil, pas encore envoyée(s)' + (offline || st.error ? '. Nouvel essai automatique.' : '…') };
+  return null;
+}
+let syncBarTimer = null;
+function showSyncStatus(st) {
+  if (!appState.sync) appState.sync = {};
+  appState.sync.pendingCloudSave = !!(st.pending || st.blocked);
+  clearTimeout(syncBarTimer);
+  // Un envoi normal prend moins d'une seconde : pas de bandeau qui clignote.
+  syncBarTimer = setTimeout(() => drawSyncBar(CrmSync.info()), st.pending && !st.blocked && st.ready ? 1200 : 0);
+}
+function drawSyncBar(st) {
+  const msg = syncMessage(st);
+  let bar = document.getElementById('crmSyncBar');
+  if (!msg) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('button');
+    bar.id = 'crmSyncBar'; bar.type = 'button';
+    bar.setAttribute('role', 'status');
+    if (!document.body) return;
+    document.body.appendChild(bar);
+  }
+  bar.textContent = msg.text;
+  bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;margin:0 auto;width:fit-content;z-index:9995;padding:10px 16px;border:0;border-radius:12px;'
+    + 'font-size:13px;font-weight:700;line-height:1.35;text-align:center;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);'
+    + 'background:' + (msg.level === 'bad' ? '#b91c1c' : '#374151') + ';cursor:' + (msg.action ? 'pointer' : 'default');
+  bar.onclick = msg.action ? window.reviewBlockedChanges : null;
+}
+/** Modifications refusées par le serveur : réessayer, ou les abandonner. */
+window.reviewBlockedChanges = async function() {
+  if (confirm('Le serveur a refusé des modifications (droits insuffisants, par exemple). Elles sont gardées sur cet appareil.\n\nOK : réessayer maintenant.\nAnnuler : ne pas réessayer.')) {
+    const st = await CrmSync.retryBlocked();
+    if (!st.blocked) return showToast('Modifications envoyées', 'success');
+  }
+  const n = CrmSync.info().blocked;
+  if (n && confirm('Toujours ' + n + ' modification(s) refusée(s).\n\nVoulez-vous les ABANDONNER définitivement ? Les modifications faites ensuite sur les mêmes éléments seront aussi abandonnées.\n\nAnnuler : les garder sur cet appareil (conseillé : prévenez l\'administrateur).')) {
+    const dropped = CrmSync.discardBlocked();
+    if (dropped) logActivity('Modifications refusées abandonnées', dropped + ' opération(s)');
+  }
+};
+
+const SYNC_NAMES = { users: 'réglages, studio et paie', clients: 'clients', transactions: 'ventes', todoTransactions: 'tâches', payments: 'paiements', expenses: 'frais', employees: 'employés' };
+Object.assign(CrmSync.hooks, {
+  uid: getSyncUid,
+  normalize: () => normalizeAppState(),
+  status: showSyncStatus,
+  render: () => {
+    normalizeAppState();
+    if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances();
+    if (typeof renderTables === 'function') renderTables();
+  },
+  ready: () => showToast('Données à jour : synchronisation activée', 'success'),
+  refused: (cols) => showToast('Non enregistré : votre compte n\'a pas accès à : ' + cols.map(c => SYNC_NAMES[c] || c).join(', ') + '. La modification a été annulée.', 'error'),
+  blocked: (code) => showToast(code === 'permission-denied'
+    ? 'Modification refusée par le serveur (droits insuffisants). Elle reste sur cet appareil.'
+    : 'Modification impossible à enregistrer en ligne (' + code + '). Elle reste sur cet appareil.', 'error'),
+  storageFull: () => showToast('Mémoire du navigateur pleine : ne fermez pas cette page avant la fin de l\'envoi.', 'error'),
+  readDenied: (col, admin) => {
+    if (col !== 'users' || admin) syncToast('Accès refusé par le serveur : ' + (SYNC_NAMES[col] || col), 'error');
+  },
+  // Compte employé désactivé ou droits modifiés pendant la session
+  collection: (colName, data) => {
+    if (colName !== 'employees' || !appState.session || appState.session.type !== 'employee') return;
+    const me = (data || []).find(e => e.id === appState.session.employeeId);
+    if (!me) return;
+    if (me.active === false) {
+      showToast("Votre compte a été désactivé par l'administrateur.", 'error');
+      if (typeof logout === 'function') setTimeout(logout, 2000);
+      return;
+    }
+    if (me.permissions) {
+      appState.session.permissions = me.permissions;
+      if (typeof updateAuthUI === 'function') updateAuthUI(null);
+    }
+  }
+});
+
+/**
+ * Sauvegarde : les changements sont d'abord gardés sur cet appareil, puis envoyés.
+ * Ils ne quittent l'appareil qu'après confirmation du serveur.
+ */
+window.saveToCloud = async function(opts) {
+  const manual = window.isManualSave;
+  window.isManualSave = false;
   try {
-    const uid = auth?.currentUser?.uid || appState?.adminUid;
-    if (!uid) return;
-    const db = firebase.firestore();
-    
-    appState.lastUpdated = Date.now();
-    
-    // On sauvegarde un snapshot des réglages
-    const settings = JSON.parse(JSON.stringify({
-      globalConfig: appState.globalConfig || null,
-      settings: appState.settings || null,
-      manualBalances: appState.manualBalances || null,
-      activityLog: (appState.activityLog || []).slice(0, 500),
-      lastUpdated: appState.lastUpdated || Date.now()
-    }));
-    
-    await db.collection('users').doc(uid).set({ data: settings }, { merge: true });
-    
-    // Synchro granulaire des collections
-    await syncGranularToCloud();
-    
-    // Process pending deletions
-    if (appState.sync && appState.sync.pendingDeletions && appState.sync.pendingDeletions.length > 0) {
-        // On ne retire de la file QUE les suppressions réellement réussies : une suppression qui échoue
-        // (coupure réseau, droits) est conservée et retentée à la prochaine sauvegarde.
-        const batch = appState.sync.pendingDeletions.slice();
-        const results = await Promise.all(batch.map(del =>
-            db.collection(del.col).doc(del.id).delete()
-              .then(() => ({ del, ok: true }))
-              .catch(e => { console.error("Del Err", e); return { del, ok: false }; })
-        ));
-        const done = new Set(results.filter(r => r.ok).map(r => r.del.col + ':' + r.del.id));
-        results.filter(r => !r.ok).forEach(r => { r.del.tries = (r.del.tries || 0) + 1; });
-        appState.sync.pendingDeletions = (appState.sync.pendingDeletions || []).filter(d =>
-            !done.has(d.col + ':' + d.id) && (d.tries || 0) < 20);
-        saveToLocalStorage();
+    if (!getSyncUid()) return;
+    if (CrmSync.locked()) {
+      if (!CrmSync.started()) return;              // démarrage : rien n'est encore chargé
+      CrmSync.rebuildAll();                        // ne jamais laisser croire que c'est enregistré
+      syncToast('Non enregistré : les données ne sont pas encore chargées. Réessayez dans un instant.', 'error');
+      return;
     }
-    
-    appState.sync.pendingCloudSave = false;
-    
-    // Si c'est une sauvegarde manuelle, on notifie
-    if (window.isManualSave) {
-      showToast('Sauvegarde Cloud réussie !', 'success');
-      window.isManualSave = false;
-    }
+    if (!CrmSync.started()) return;
+    CrmSync.capture();                             // avant tout « await »
+    saveToLocalStorage();
+    if (opts && opts.localOnly) return;
+
+    const st = manual ? await CrmSync.retryBlocked() : await CrmSync.flush();
+    if (!manual) return;
+    if (st.blocked) showToast('Certaines modifications ont été refusées par le serveur.', 'error');
+    else if (st.pending) showToast('Pas encore envoyé : les modifications sont gardées sur cet appareil.', 'warning');
+    else showToast('Sauvegarde Cloud réussie !', 'success');
   } catch (err) {
     console.error('Erreur sauvegarde cloud:', err);
-    appState.sync.pendingCloudSave = true;
-    showToast('Erreur de synchronisation Cloud. Vérifiez votre connexion.', 'error');
+    showToast('Erreur de sauvegarde : ne fermez pas cette page et prévenez l\'administrateur.', 'error');
   }
 };
 
 /**
- * Synchronisation granulaire (Delta)
+ * Chargement Cloud (et suivi en direct)
  */
-async function syncGranularToCloud() {
-  const db = firebase.firestore();
-  const uid = auth?.currentUser?.uid || appState?.adminUid;
-  if (!uid) return;
-
-  const collections = ['clients', 'offers', 'transactions', 'todoTransactions', 'payments', 'usdPurchases', 'expenses', 'clientRequests', 'recurringExpenses', 'usdtExpenses', 'employees', 'adAccounts', 'products', 'employeePayments', 'employeePerformance'];
-  
-  const promises = [];
-  
-  if (!window.lastCloudState) window.lastCloudState = {};
-  
-  collections.forEach(colName => {
-    const items = appState[colName];
-    const oldItems = window.lastCloudState[colName] || [];
-    
-    // Build quick lookup map for deep comparison
-    const oldMap = {};
-    oldItems.forEach(o => { if (o && o.id) oldMap[o.id] = JSON.stringify(o); });
-    
-    if (Array.isArray(items)) {
-        items.forEach(item => {
-        if (!item.id) item.id = generateId();
-        item.uid = uid;
-        item.updatedAt = item.updatedAt || Date.now();
-        
-        const sanitizedItem = JSON.parse(JSON.stringify(item));
-        const newStr = JSON.stringify(sanitizedItem);
-        
-        // Only write to Firebase if the document is new or mathematically different
-        if (oldMap[item.id] !== newStr) {
-            promises.push(db.collection(colName).doc(item.id).set(sanitizedItem, { merge: true }).then(() => {
-                // Update local cloud clone to reflect the strict reality of the server
-                if (!window.lastCloudState[colName]) window.lastCloudState[colName] = [];
-                const existIdx = window.lastCloudState[colName].findIndex(x => x.id === item.id);
-                if (existIdx > -1) {
-                    window.lastCloudState[colName][existIdx] = JSON.parse(newStr);
-                } else {
-                    window.lastCloudState[colName].push(JSON.parse(newStr));
-                }
-            }));
-        }
-        });
-    }
-  });
-
-  await Promise.all(promises);
-}
-
-/**
- * Chargement Cloud
- */
-// Track unsubscribe functions
-window.cloudListeners = [];
-
 window.loadFromCloud = async function() {
   try {
-    const uid = auth?.currentUser?.uid || appState?.adminUid;
+    const uid = getSyncUid();
     if (!uid) return;
-    const db = firebase.firestore();
-    
-    // Cleanup previous listeners if any
-    if (window.cloudListeners.length > 0) {
-        window.cloudListeners.forEach(unsub => unsub());
-        window.cloudListeners = [];
-    }
-    
-    // Listen to user settings document
-    const unsubSettings = db.collection('users').doc(uid).onSnapshot(doc => {
-        if (doc.exists) {
-            const cloudData = doc.data().data || {};
-            Object.assign(appState, cloudData);
-            normalizeAppState();
-            if (typeof renderTables === 'function') renderTables();
-        }
+    const user = auth ? auth.currentUser : null;
+    const session = appState.session || {};
+    CrmSync.start({
+      db: firebase.firestore(),
+      uid,
+      who: user ? 'auth-' + user.uid : 'emp-' + (session.employeeId || 'inconnu'),
+      admin: typeof getUserRole === 'function' && getUserRole() === 'admin'
     });
-    
-    window.cloudListeners.push(unsubSettings);
-    
-    // Initiate granular listeners
-    loadGranularFromCloud();
-    
-    showToast('Synchronisation Cloud en temps réel activée', 'success');
   } catch (err) {
     console.error('Erreur init cloud listeners:', err);
     showToast('Erreur de synchronisation Cloud', 'error');
@@ -271,69 +274,10 @@ window.loadFromCloud = async function() {
 };
 
 /**
- * Variables to prevent infinite loops during initial sync
- */
-let initialLoadCount = 0;
-
-function loadGranularFromCloud() {
-  const db = firebase.firestore();
-  const uid = auth?.currentUser?.uid || appState?.adminUid;
-  if (!uid) return;
-
-  const collections = ['clients', 'offers', 'transactions', 'todoTransactions', 'payments', 'usdPurchases', 'expenses', 'clientRequests', 'recurringExpenses', 'usdtExpenses', 'employees', 'adAccounts', 'products', 'employeePayments', 'employeePerformance'];
-  const totalCollections = collections.length;
-  initialLoadCount = 0;
-
-  collections.forEach(colName => {
-    const unsub = db.collection(colName).where('uid', '==', uid).onSnapshot(snapshot => {
-      let data = snapshot.docs.map(d => d.data());
-      // Sécurité : on ignore les documents dont l'identifiant contient des caractères dangereux
-      if (typeof filterSafeDocs === 'function') data = filterSafeDocs(data, colName);
-      // Un élément supprimé ici mais pas encore supprimé côté cloud ne doit pas réapparaître
-      const pendingDel = (appState.sync && Array.isArray(appState.sync.pendingDeletions)) ? appState.sync.pendingDeletions.filter(d => d.col === colName) : [];
-      if (pendingDel.length) data = data.filter(d => !pendingDel.some(x => x.id === d.id));
-      appState[colName] = data;
-      
-      // Real-time Employee Session Validation
-      if (colName === 'employees' && window.appState?.session?.type === 'employee') {
-          const me = data.find(e => e.id === window.appState.session.employeeId);
-          if (me) {
-              if (me.active === false) {
-                  showToast("Votre compte a été désactivé par l'administrateur.", 'error');
-                  if (typeof logout === 'function') setTimeout(logout, 2000);
-                  return;
-              }
-              if (me.permissions) {
-                  window.appState.session.permissions = me.permissions;
-                  if (typeof updateAuthUI === 'function') updateAuthUI(null);
-              }
-          }
-      }
-      
-      // Update baseline cloud state to avoid redundant writes back to the server
-      if (!window.lastCloudState) window.lastCloudState = {};
-      window.lastCloudState[colName] = JSON.parse(JSON.stringify(data));
-      
-      initialLoadCount++;
-      if (initialLoadCount >= totalCollections) {
-          // Only render after everything is loaded initially, or on subsequent single-collection updates
-          normalizeAppState();
-          if (typeof renderTables === 'function') renderTables();
-          if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances();
-      }
-    });
-    
-    window.cloudListeners.push(unsub);
-  });
-}
-
-/**
  * Auto-sauvegarde déclenchée par les changements
  */
 window.autoSave = function() {
   saveToLocalStorage();
-  const uid = auth?.currentUser?.uid || appState?.adminUid;
-  if (appState.settings?.autoSaveEnabled && uid) {
-    saveToCloud();
-  }
+  // Sauvegarde automatique désactivée : le changement est quand même gardé sur l'appareil.
+  if (getSyncUid()) return saveToCloud({ localOnly: !(appState.settings && appState.settings.autoSaveEnabled) });
 };
