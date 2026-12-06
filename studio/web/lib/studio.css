@@ -123,3 +123,9 @@ section .steph:first-child { margin-top: 0; }
 [dir="rtl"] .calwd { font-size: 11px; }
 [hidden] { display: none !important; }
 button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+/* Shooting produit : pack fermé ou à la carte */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.modes button { border: 0; background: transparent; font-weight: 600; padding: 10px 8px; }
+.modes button[aria-checked="true"] { background: var(--accent); color: #fff; }
+.optcard.incl { opacity: .6; cursor: default; }
+.optcard.incl .optprice { color: var(--mute); font-weight: 500; }

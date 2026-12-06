@@ -199,19 +199,32 @@ var minutesOf = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 function addons(v, field, allowHourly = false) {
   if (!Array.isArray(v) || v.length > 30) invalid(`${field} invalide.`);
   const ids = /* @__PURE__ */ new Set();
-  return v.map((a, i) => {
+  const out = v.map((a, i) => {
     if (!isObj(a)) invalid(`${field}[${i}] invalide.`);
     const id = text(a.id, `${field}[${i}].id`, 40);
     if (!ID_RE.test(id) || ids.has(id)) invalid(`${field}[${i}].id invalide ou en double.`);
     ids.add(id);
-    const out = { id, name: text(a.name, `${field}[${i}].name`), price: assertDzd(a.price, `${field}[${i}].price`) };
+    const out2 = { id, name: text(a.name, `${field}[${i}].name`), price: assertDzd(a.price, `${field}[${i}].price`) };
     if (a.unit !== void 0 && a.unit !== "booking") {
       if (a.unit !== "hour" || !allowHourly) invalid(`${field}[${i}].unit invalide.`);
-      out.unit = "hour";
+      out2.unit = "hour";
     }
-    if (a.description !== void 0 && a.description !== "") out.description = text(a.description, `${field}[${i}].description`, 160);
-    return out;
+    if (a.description !== void 0 && a.description !== "") out2.description = text(a.description, `${field}[${i}].description`, 160);
+    if (a.includes !== void 0) {
+      if (!Array.isArray(a.includes) || a.includes.length > 30) invalid(`${field}[${i}].includes invalide.`);
+      const inc = [...new Set(a.includes.map((x, j) => text(x, `${field}[${i}].includes[${j}]`, 40)))];
+      if (inc.length) out2.includes = inc;
+    }
+    return out2;
   });
+  for (const a of out) {
+    for (const id of a.includes ?? []) {
+      const b = out.find((x) => x.id === id);
+      if (!b || b.id === a.id) invalid(`${field} : \xAB ${a.name} \xBB inclut une option inconnue.`);
+      if (b.includes?.length) invalid(`${field} : \xAB ${b.name} \xBB est incluse dans \xAB ${a.name} \xBB et ne peut pas inclure d'autres options.`);
+    }
+  }
+  return out;
 }
 function assertCatalog(c) {
   if (!isObj(c)) invalid("Catalogue invalide.");
@@ -290,13 +303,15 @@ function assertCatalog(c) {
     const id = text(k.id, `packages[${i}].id`, 40);
     if (!ID_RE.test(id) || pkgIds.has(id)) invalid(`Pack ${i} : identifiant invalide ou en double.`);
     pkgIds.add(id);
-    return {
+    const pkg = {
       id,
       name: text(k.name, `packages[${i}].name`),
       products: intIn(k.products, `packages[${i}].products`, 1, 1e3),
       photosPerProduct: intIn(k.photosPerProduct, `packages[${i}].photosPerProduct`, 1, 100),
       price: assertDzd(k.price, `packages[${i}].price`)
     };
+    if (k.aLaCarte !== void 0 && bool(k.aLaCarte, `packages[${i}].aLaCarte`)) pkg.aLaCarte = true;
+    return pkg;
   });
   const product = {
     enabled: bool(p.enabled, "product.enabled"),
@@ -391,12 +406,22 @@ function addonsTotal(ids, available, details, durationMinutes = 0) {
   if (ids === void 0) return 0;
   if (!Array.isArray(ids) || ids.length > available.length) invalid("Options invalides.");
   const seen = /* @__PURE__ */ new Set();
+  for (const id of ids) {
+    if (!available.some((x) => x.id === id) || seen.has(String(id))) invalid("Option inconnue ou en double.", { option: id });
+    seen.add(String(id));
+  }
+  const includedBy = /* @__PURE__ */ new Map();
+  for (const a of available) {
+    if (!seen.has(a.id)) continue;
+    for (const inc of a.includes ?? []) if (!includedBy.has(inc)) includedBy.set(inc, a.name);
+  }
   let sum = 0;
   for (const id of ids) {
     const a = available.find((x) => x.id === id);
-    if (!a || seen.has(String(id))) invalid("Option inconnue ou en double.", { option: id });
-    seen.add(String(id));
-    if (a.unit === "hour") {
+    const by = includedBy.get(a.id);
+    if (by) {
+      details.push({ label: `${a.name} \xB7 inclus avec ${by}`, amount: 0 });
+    } else if (a.unit === "hour") {
       const amount = divRound(a.price * durationMinutes, 60);
       const h = durationMinutes % 60 ? `${Math.floor(durationMinutes / 60)} h ${durationMinutes % 60}` : `${durationMinutes / 60} h`;
       details.push({ label: `${a.name} \xB7 ${h} \xD7 ${fmt(a.price)}/h`, amount });
@@ -475,7 +500,8 @@ function priceProduct(cat, raw, id) {
   if (!pkg) invalid("Pack inconnu.", { packageId: raw.packageId });
   const extra = raw.extraPhotos ?? 0;
   if (typeof extra !== "number" || !Number.isSafeInteger(extra) || extra < 0 || extra > 500) invalid("Nombre de photos suppl\xE9mentaires invalide.");
-  const details = [{ label: `${pkg.name} (${pkg.products} produits \xD7 ${pkg.photosPerProduct} photos)`, amount: pkg.price }];
+  if (pkg.aLaCarte && (!Array.isArray(raw.addons) || raw.addons.length === 0)) invalid("Cochez au moins une option.");
+  const details = pkg.aLaCarte ? pkg.price > 0 ? [{ label: `${pkg.name} \xB7 base`, amount: pkg.price }] : [] : [{ label: `${pkg.name} (${pkg.products} produits \xD7 ${pkg.photosPerProduct} photos)`, amount: pkg.price }];
   let price = pkg.price;
   if (extra > 0) {
     const amount = extra * cfg.extraPhotoPrice;

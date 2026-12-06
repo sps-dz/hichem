@@ -131,3 +131,4 @@ body.plateau main { padding-bottom: 110px; }
   .v-hero .grain, .v-marquee div, .v-title .w > span, .v-fab, .v-fab::after, .v-fab .bulb, .v-fab .bulb::before { animation: none !important; }
   .v-card .pic img { transition: none; }
 }
+.plateau .modes button[aria-checked="true"] { color: var(--onlight); }
