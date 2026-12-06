@@ -1,1256 +1,750 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hichem Sponsor - CRM PRO</title>
-  
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#4f46e5">
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3233/3233483.png">
-
-  <!-- External Libraries -->
-  <!-- Styles : par défaut Tailwind CDN (comportement d'origine). Option plus rapide : ouvrir le site avec ?css=static (retour : ?css=cdn) -->
-  <script>
-    (function () {
-      var useStatic = false;
-      try { var q = location.search.match(/[?&]css=(static|cdn)/); if (q) localStorage.setItem('crm_css', q[1]); useStatic = localStorage.getItem('crm_css') === 'static'; } catch (e) {}
-      if (useStatic) document.write('<link rel="stylesheet" href="assets/css/tailwind.static.css?v=1">');
-      else document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
-    })();
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Tajawal:wght@300;400;500;700;800;900&display=swap"
-    rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-
-  <!-- Firebase compat SDK -->
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
-
-  <!-- Custom Assets -->
-  <link rel="stylesheet" href="assets/css/style.css?v=35">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio — Réserver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Manrope:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="lib/studio.css">
+<link rel="stylesheet" href="lib/plateau.css">
 </head>
+<body class="client plateau">
+<header class="v-nav">
+  <p class="v-logo" id="studioName">Studio</p>
+  <div class="langs" id="langs" role="group" aria-label="Langue / اللغة / Language"></div>
+</header>
+<section class="v-hero" id="vHero" aria-labelledby="vTitle">
+  <div class="photo"><img data-photo="hero" alt=""></div>
+  <div class="dark" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="txt">
+    <div class="v-meter" dir="ltr" aria-hidden="true"><span><b>3200 K</b></span><span><b>f/2.8</b></span><span><b>1/160 s</b></span><span><b>ISO 200</b></span></div>
+    <h1 class="v-title" id="vTitle"></h1>
+    <p class="v-lead" data-i18n="vLead"></p>
+    <div class="v-row"><button type="button" class="v-btn" data-go="product" data-i18n="vCta"></button><a class="v-btn ghost" href="#vServices" data-i18n="vCta2"></a></div>
+  </div>
+</section>
+<div class="v-marquee" aria-hidden="true"><div id="vMarquee"></div></div>
+<section class="v-sect" id="vServices" aria-labelledby="vSvcTitle">
+  <h2 id="vSvcTitle" data-i18n="vSvcTitle"></h2>
+  <p data-i18n="vSvcLead"></p>
+  <div class="v-grid" id="vGrid"></div>
+</section>
+<section class="v-sect" id="vCars" hidden aria-labelledby="vCarTitle">
+  <h2 id="vCarTitle" data-i18n="vCarTitle"></h2>
+  <p data-i18n="vCarLead"></p>
+  <div class="v-cars" id="vCarList"></div>
+</section>
+<button type="button" class="v-fab" id="vFab" data-go="studio"><span class="bulb" aria-hidden="true"></span><span><span data-i18n="vFab"></span><small data-i18n="vFabSub"></small></span></button>
+<main id="reserver">
+  <h2 class="v-booktitle" data-i18n="vBookTitle"></h2>
+  <p class="lead" data-i18n="intro">Louez le studio à l'heure ou confiez-nous vos photos et vidéos. Le prix s'affiche tout de suite, sans engagement.</p>
+  <div class="how">
+    <b data-i18n="howTitle"></b>
+    <ol>
+      <li data-i18n="how1"></li>
+      <li data-i18n="how2"></li>
+      <li data-i18n="how3"></li>
+    </ol>
+  </div>
+  <p id="provisional" class="note" hidden data-i18n="provisional"></p>
 
-<body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen p-4 md:p-6 font-sans text-slate-800">
+  <div id="loading" class="msg" data-i18n="loading">Chargement des tarifs…</div>
 
-  <!-- LOGIN CONTAINER -->
-  <div id="loginContainer" class="min-h-screen flex items-center justify-center">
-    <div class="bg-white shadow-2xl rounded-3xl p-8 max-w-md w-full border">
-      <div class="text-center mb-6">
-        <div class="inline-flex items-center justify-center gap-3 mb-2">
-          <div
-            class="w-12 h-12 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 flex items-center justify-center shadow">
-            <i class="fas fa-bullhorn text-white text-2xl"></i>
+  <div id="shop" hidden>
+    <h2 class="steph" data-i18n="chooseService"></h2>
+    <nav class="services" role="tablist" id="tabs"></nav>
+
+    <!-- Location du studio -->
+    <section data-tab="studio" hidden>
+      <h2 data-i18n="studioH"></h2>
+      <p class="desc" data-i18n="studioDesc"></p>
+      <p class="hint" data-i18n="studioSteps"></p>
+      <div class="pickgrid">
+        <div>
+          <div class="calhead">
+            <button type="button" id="sPrev" data-i18n-aria="prevMonth">‹</button>
+            <b id="sMonth"></b>
+            <button type="button" id="sNext" data-i18n-aria="nextMonth">›</button>
           </div>
-          <div class="text-2xl font-black tracking-wide text-gray-800">Sponsor hichem</div>
+          <div class="cal" id="sCal"></div>
+          <div class="legend">
+            <span><i class="dot free"></i><span data-i18n="legFree"></span></span>
+            <span><i class="dot part"></i><span data-i18n="legPart"></span></span>
+            <span><i class="dot full"></i><span data-i18n="legFull"></span></span>
+          </div>
         </div>
-        <p class="text-gray-600 text-sm">Bienvenue sur votre plateforme de sponsoring.</p>
+        <div>
+          <p class="daytitle" id="sDayTitle"></p>
+          <p class="mute small" id="sHours"></p>
+          <div class="hours" id="sSlots"></div>
+          <p class="msg bad" id="sSlotMsg" role="alert" hidden></p>
+          <div class="legend" id="sSlotLegend" hidden>
+            <span><i class="dot free"></i><span data-i18n="legFree"></span></span>
+            <span><i class="dot sel"></i><span data-i18n="legSel"></span></span>
+            <span><i class="dot full"></i><span data-i18n="legBooked"></span></span>
+          </div>
+          <p class="rangebox" id="sRange" aria-live="polite" hidden></p>
+        </div>
       </div>
-      <button onclick="showClientSpace()" type="button"
-        class="w-full mb-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow hover:shadow-lg transition-all flex items-center justify-center gap-2">
-        <i class="fas fa-user-tag"></i>
-        Espace Client (Accès Libre)
-      </button>
-      <h2 class="text-lg font-bold mb-3 text-center text-gray-800">
-        Connexion Admin/Employé
-      </h2>
-      <div class="space-y-4">
-        <div>
-          <label for="loginEmail" class="block text-sm font-semibold mb-2">Email</label>
-          <input id="loginEmail" type="email"
-            class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
-        </div>
-        <div>
-          <label for="loginPassword" class="block text-sm font-semibold mb-2">Mot de passe</label>
-          <input id="loginPassword" type="password"
-            class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
-        </div>
-        <div id="loginError" class="text-red-600 text-sm"></div>
+      <h3 id="sOptTitle" data-i18n="optTitle"></h3>
+      <p class="hint" id="sOptHint" data-i18n="optHint"></p>
+      <div id="sAddons" class="checks"></div>
+      <h3 data-i18n="priceTitle"></h3>
+      <div class="pricebox" id="sPrice" aria-live="polite"></div>
+      <button class="primary big" id="sAdd" data-i18n="addCart"></button>
+    </section>
 
-        <button id="loginButton" type="button" onclick="handleLoginClick()"
-          class="w-full mt-2 py-3 bg-gray-900 text-white font-bold rounded-xl shadow hover:shadow-lg transition-all">
-          Se connecter
-        </button>
-        <div class="relative flex py-5 items-center">
-          <div class="flex-grow border-t border-gray-300"></div>
-          <span class="flex-shrink-0 mx-4 text-gray-400">Ou</span>
-          <div class="flex-grow border-t border-gray-300"></div>
-        </div>
-        <div class="bg-gray-50 border rounded-2xl p-4 space-y-3">
-          <div class="text-center font-bold text-gray-800">Créer un compte Client</div>
-          <input id="signupClientName" type="text" placeholder="Nom complet" class="w-full p-3 border rounded-xl">
-          <input id="signupClientUsername" type="text" placeholder="Nom d'utilisateur"
-            class="w-full p-3 border rounded-xl">
-          <input id="signupClientPhone" type="text" placeholder="Téléphone" class="w-full p-3 border rounded-xl">
-          <input id="signupClientEmail" type="email" placeholder="Email (optionnel)"
-            class="w-full p-3 border rounded-xl">
-          <input id="signupClientPassword" type="password" placeholder="Mot de passe"
-            class="w-full p-3 border rounded-xl">
-          <button type="button" onclick="signupClient()"
-            class="w-full py-3 bg-green-600 text-white font-bold rounded-xl shadow hover:bg-green-700 transition-all">
-            Créer mon compte
-          </button>
-        </div>
-        <div class="bg-gray-50 border rounded-2xl p-4 space-y-3 mt-3">
-          <div class="text-center font-bold text-gray-800">Connexion Client</div>
-          <input id="clientQuickId" type="text" placeholder="Téléphone ou Nom d'utilisateur ou Email"
-            class="w-full p-3 border rounded-xl">
-          <input id="clientQuickPass" type="password" placeholder="Mot de passe"
-            class="w-full p-3 border rounded-xl">
-          <button type="button" onclick="loginClientQuick()"
-            class="w-full py-3 bg-blue-600 text-white font-bold rounded-xl shadow hover:bg-blue-700 transition-all">
-            Se connecter
-          </button>
-        </div>
-        <button onclick="showClientSpace()" type="button"
-          class="w-full py-3 bg-white border-2 border-blue-600 text-blue-600 font-bold rounded-xl shadow hover:bg-blue-50 transition-all flex items-center justify-center gap-2">
-          <i class="fas fa-user-tag"></i>
-          Espace Client (Accès Libre)
-        </button>
+    <!-- Shooting produit -->
+    <section data-tab="product" hidden>
+      <h2 data-i18n="productH"></h2>
+      <p class="desc" data-i18n="productDesc"></p>
+      <div id="pMode" class="modes" role="radiogroup" hidden>
+        <button type="button" role="radio" data-mode="pack" data-i18n="modePack"></button>
+        <button type="button" role="radio" data-mode="carte" data-i18n="modeCarte"></button>
       </div>
-    </div>
+      <div class="grid3">
+        <label id="pPackLabel"><span data-i18n="pack"></span><select id="pPack"></select><span class="hint" id="pPackHint"></span></label>
+        <label id="pExtraLabel"><span data-i18n="extra"></span><input id="pExtra" type="number" inputmode="numeric" min="0" max="500" value="0"><span class="hint" id="pExtraHint"></span></label>
+      </div>
+      <div id="pAddons" class="checks"></div>
+      <h3 data-i18n="priceTitle"></h3>
+      <div class="pricebox" id="pPrice" aria-live="polite"></div>
+      <button class="primary big" id="pAdd" data-i18n="addCart"></button>
+    </section>
+
+    <!-- Vidéo -->
+    <section data-tab="video" hidden>
+      <h2 data-i18n="videoH"></h2>
+      <p class="desc" data-i18n="videoDesc"></p>
+      <div class="grid3">
+        <label><span data-i18n="videoCount"></span><input id="vReels" type="number" inputmode="numeric" min="1" value="1"><span class="hint" id="vTiers"></span></label>
+        <label><span data-i18n="videoFormat"></span><select id="vFormat"></select><span class="hint" data-i18n="formatHint"></span></label>
+      </div>
+      <div id="vAddons" class="checks"></div>
+      <h3 data-i18n="priceTitle"></h3>
+      <div class="pricebox" id="vPrice" aria-live="polite"></div>
+      <button class="primary big" id="vAdd" data-i18n="addCart"></button>
+    </section>
+
+    <!-- Montage -->
+    <section data-tab="editing" hidden>
+      <h2 data-i18n="editingH"></h2>
+      <p class="desc" data-i18n="editingDesc"></p>
+      <div class="grid3">
+        <label><span data-i18n="editDuration"></span><select id="eTier"></select></label>
+        <label><span data-i18n="editRev"></span><input id="eRev" type="number" inputmode="numeric" min="0" max="20" value="0"><span class="hint" id="eRevHint"></span></label>
+      </div>
+      <div class="checks"><label class="optcard" id="eSubsCard"><input id="eSubs" type="checkbox"><span class="opttext"><span class="optname" id="eSubsLabel"></span></span></label></div>
+      <h3 data-i18n="priceTitle"></h3>
+      <div class="pricebox" id="ePrice" aria-live="polite"></div>
+      <button class="primary big" id="eAdd" data-i18n="addCart"></button>
+    </section>
+
+    <!-- Pub -->
+    <section data-tab="ad" hidden>
+      <h2 data-i18n="adH"></h2>
+      <p class="desc" data-i18n="adDesc"></p>
+      <label><span data-i18n="adBrief"></span><textarea id="aBrief" rows="4" maxlength="2000" data-i18n-ph="adPh"></textarea></label>
+      <button class="primary big" id="aAdd" data-i18n="addCart"></button>
+    </section>
+
+    <!-- Panier -->
+    <section id="cartBox">
+      <h2 class="steph" data-i18n="cartH"></h2>
+      <p class="mute" id="cartEmpty" data-i18n="cartEmpty"></p>
+      <div id="cartLines"></div>
+      <div id="cartTotals" class="totals" hidden></div>
+
+      <div id="contactForm" hidden>
+        <h2 class="steph" style="margin-top:20px" data-i18n="contactH"></h2>
+        <p class="hint" data-i18n="contactHint"></p>
+        <div class="grid3">
+          <label><span data-i18n="name"></span><input id="cName" autocomplete="name" maxlength="80"></label>
+          <label><span data-i18n="phone"></span><input id="cPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0555 12 34 56" dir="ltr"></label>
+        </div>
+        <label style="margin-top:8px"><span data-i18n="note"></span><textarea id="cNote" rows="2" maxlength="1000" data-i18n-ph="notePh"></textarea></label>
+        <p class="hint" id="holdInfo"></p>
+        <button class="primary big" id="send" data-i18n="send"></button>
+        <p class="hint center" data-i18n="sendHint"></p>
+      </div>
+    </section>
   </div>
 
-  <!-- CLIENT SPACE CONTAINER -->
-  <div id="clientSpaceContainer" class="min-h-screen p-4 md:p-6" style="display:none;">
-    <div class="max-w-7xl mx-auto space-y-6">
-      <!-- Header Client -->
-      <header
-        class="bg-white rounded-3xl shadow-2xl p-6 border flex flex-col md:flex-row justify-between items-center gap-4 fade-in">
-        <div class="flex items-center gap-3">
-          <div
-            class="w-12 h-12 bg-gradient-to-r from-teal-500 to-emerald-600 rounded-2xl flex items-center justify-center">
-            <i class="fas fa-store text-white text-2xl"></i>
-          </div>
-          <div>
-            <h1 class="text-2xl md:text-3xl font-bold text-gray-800" data-i18n="client_title">Espace Client</h1>
-            <p class="text-gray-600" data-i18n="client_subtitle">Bienvenue dans votre espace dédié</p>
-          </div>
-        </div>
-        <button onclick="logoutClient()"
-          class="px-6 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-300 transition-all">
-          <i class="fas fa-sign-out-alt mr-2"></i> <span>Se déconnecter</span>
-        </button>
-      </header>
-
-      <!-- Navigation Client -->
-      <nav class="bg-white rounded-3xl shadow-xl p-4 border fade-in">
-        <div class="flex flex-wrap gap-2 justify-center md:justify-start">
-          <button onclick="showClientTab('client-infos')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold bg-blue-100 text-blue-700 hover:bg-blue-200 transition-all active-client-tab"
-            data-tab="client-infos">
-            <i class="fas fa-info-circle mr-2"></i> <span data-i18n="nav_info">Informations</span>
-          </button>
-          <button onclick="showClientTab('client-offres')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all"
-            data-tab="client-offres">
-            <i class="fas fa-tags mr-2"></i> <span data-i18n="nav_offers">Nos Offres</span>
-          </button>
-          <button onclick="showClientTab('client-method')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all"
-            data-tab="client-method">
-            <i class="fas fa-cogs mr-2"></i> <span data-i18n="nav_method">Méthode de travail</span>
-          </button>
-          <button onclick="showClientTab('client-payment')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all"
-            data-tab="client-payment">
-            <i class="fas fa-wallet mr-2"></i> <span data-i18n="nav_payment">Paiement</span>
-          </button>
-          <button onclick="showClientTab('client-order')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow hover:shadow-lg transition-all"
-            data-tab="client-order">
-            <i class="fas fa-shopping-cart mr-2"></i> <span data-i18n="nav_order">Commander un Sponsor</span>
-          </button>
-          <button onclick="showClientTab('client-requests')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all"
-            data-tab="client-requests">
-            <i class="fas fa-inbox mr-2"></i> Mes Demandes
-          </button>
-          <button onclick="showClientTab('client-custom')"
-            class="client-tab-btn px-4 py-2 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all"
-            data-tab="client-custom">
-            <i class="fas fa-star mr-2"></i> <span id="clientCustomTabTitle" data-i18n="nav_custom">Nos
-              Réalisations</span>
-          </button>
-        </div>
-      </nav>
-
-      <!-- Client Content Sections -->
-      <div class="bg-white rounded-3xl shadow-2xl p-6 md:p-8 border min-h-[400px] fade-in relative">
-
-        <!-- INFO SECTION -->
-        <div id="client-infos" class="client-tab-content">
-          <h2 class="text-2xl font-bold mb-4 text-gray-800" data-i18n="info_title">Informations Générales</h2>
-          <p class="text-gray-600 leading-relaxed" data-i18n="info_desc">
-            Bienvenue sur notre plateforme de sponsoring. Ici, vous pouvez consulter nos offres, comprendre notre
-            fonctionnement et passer commande directement sans avoir besoin de créer un compte.
-          </p>
-          <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="p-4 bg-white rounded-xl border">
-              <div class="font-bold mb-3">Mon compte</div>
-              <div class="space-y-2">
-                <div class="grid grid-cols-3 gap-2 items-center">
-                  <div class="text-sm text-gray-600">Nom</div>
-                  <input id="clientAccName" type="text" class="col-span-2 p-2 border rounded-lg">
-                </div>
-                <div class="grid grid-cols-3 gap-2 items-center">
-                  <div class="text-sm text-gray-600">Utilisateur</div>
-                  <input id="clientAccUser" type="text" class="col-span-2 p-2 border rounded-lg">
-                </div>
-                <div class="grid grid-cols-3 gap-2 items-center">
-                  <div class="text-sm text-gray-600">Téléphone</div>
-                  <input id="clientAccPhone" type="text" class="col-span-2 p-2 border rounded-lg">
-                </div>
-                <div class="grid grid-cols-3 gap-2 items-center">
-                  <div class="text-sm text-gray-600">Email</div>
-                  <input id="clientAccEmail" type="email" class="col-span-2 p-2 border rounded-lg">
-                </div>
-                <div class="flex justify-end">
-                  <button onclick="saveClientIdentifiers()"
-                    class="px-4 py-2 bg-indigo-600 text-white rounded-lg">Enregistrer</button>
-                </div>
-              </div>
-            </div>
-            <div class="p-4 bg-white rounded-xl border">
-              <div class="font-bold mb-3">Réseaux sociaux</div>
-              <div class="space-y-3">
-                <div>
-                  <div class="text-sm text-gray-600 mb-1">Comptes Instagram</div>
-                  <div class="flex gap-2">
-                    <input id="clientAddInstagram" type="text" placeholder="@mon_compte"
-                      class="flex-1 p-2 border rounded-lg">
-                    <button onclick="addClientInstagram()"
-                      class="px-4 py-2 bg-green-600 text-white rounded-lg">Ajouter</button>
-                  </div>
-                  <div id="clientInstagramList" class="mt-2 flex flex-wrap gap-2"></div>
-                </div>
-                <div>
-                  <div class="text-sm text-gray-600 mb-1">Pages Facebook</div>
-                  <div class="flex gap-2">
-                    <input id="clientAddFacebook" type="text" placeholder="Ma Page"
-                      class="flex-1 p-2 border rounded-lg">
-                    <button onclick="addClientFacebook()"
-                      class="px-4 py-2 bg-green-600 text-white rounded-lg">Ajouter</button>
-                  </div>
-                  <div id="clientFacebookList" class="mt-2 flex flex-wrap gap-2"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="p-4 bg-blue-50 rounded-xl border border-blue-100">
-              <i class="fas fa-bolt text-blue-500 text-2xl mb-2"></i>
-              <h3 class="font-bold text-gray-800" data-i18n="info_speed">Rapidité</h3>
-              <p class="text-sm text-gray-600" data-i18n="info_speed_desc">Traitement rapide de vos demandes.</p>
-            </div>
-            <div class="p-4 bg-green-50 rounded-xl border border-green-100">
-              <i class="fas fa-shield-alt text-green-500 text-2xl mb-2"></i>
-              <h3 class="font-bold text-gray-800" data-i18n="info_security">Sécurité</h3>
-              <p class="text-sm text-gray-600" data-i18n="info_security_desc">Paiements et données sécurisés.</p>
-            </div>
-            <div class="p-4 bg-purple-50 rounded-xl border border-purple-100">
-              <i class="fas fa-headset text-purple-500 text-2xl mb-2"></i>
-              <h3 class="font-bold text-gray-800" data-i18n="info_support">Support</h3>
-              <p class="text-sm text-gray-600" data-i18n="info_support_desc">Assistance disponible pour vous aider.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- OFFRES SECTION -->
-        <div id="client-offres" class="client-tab-content hidden">
-          <h2 class="text-2xl font-bold mb-4 text-gray-800" data-i18n="offers_title">Nos Offres Disponibles</h2>
-          <p class="text-gray-500 mb-6" data-i18n="offers_subtitle">Sélectionnez une offre pour voir les détails.</p>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="clientOffersGrid"></div>
-        </div>
-
-        <!-- METHODE SECTION -->
-        <div id="client-method" class="client-tab-content hidden">
-          <h2 class="text-2xl font-bold mb-4 text-gray-800" data-i18n="method_title">Méthode de Travail</h2>
-          <div id="clientMethodContent" class="space-y-4"></div>
-        </div>
-
-        <!-- CUSTOM SECTION -->
-        <div id="client-custom" class="client-tab-content hidden">
-          <h2 class="text-2xl font-bold mb-4 text-gray-800" id="clientCustomTitle" data-i18n="nav_custom">Nos
-            Réalisations</h2>
-          <div id="clientCustomContent" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
-        </div>
-
-        <!-- PAIEMENT SECTION -->
-        <div id="client-payment" class="client-tab-content hidden">
-          <h2 class="text-2xl font-bold mb-4 text-gray-800" data-i18n="payment_title">Moyens de Paiement</h2>
-          <p class="mb-6 text-gray-600" data-i18n="payment_subtitle">Voici les coordonnées pour effectuer vos paiements
-            :</p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- CCP -->
-            <div class="p-6 border border-yellow-200 bg-yellow-50 rounded-2xl relative overflow-hidden">
-              <div class="absolute top-0 right-0 w-24 h-24 bg-yellow-200 rounded-full -mr-12 -mt-12 opacity-50"></div>
-              <div class="relative z-10">
-                <h3 class="font-bold text-xl text-yellow-800 mb-2 flex items-center gap-2">
-                  <i class="fas fa-university"></i> CCP
-                </h3>
-                <div class="space-y-1 text-yellow-900 font-medium">
-                  <p>Numéro : <span id="conf-ccp-number" class="font-mono text-lg">0044032948</span> Clé <span
-                      id="conf-ccp-key" class="font-mono">28</span></p>
-                  <p id="conf-ccp-name" class="uppercase">BENDJEDDOU HICHEM</p>
-                  <p id="conf-ccp-address" class="text-sm opacity-75">CITE VERT BT28 ODF OULED FAYET - 16094</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- BaridiMob -->
-            <div class="p-6 border border-blue-200 bg-blue-50 rounded-2xl relative overflow-hidden">
-              <div class="absolute top-0 right-0 w-24 h-24 bg-blue-200 rounded-full -mr-12 -mt-12 opacity-50"></div>
-              <div class="relative z-10">
-                <h3 class="font-bold text-xl text-blue-800 mb-2 flex items-center gap-2">
-                  <i class="fas fa-mobile-alt"></i> BaridiMob
-                </h3>
-                <div class="space-y-1 text-blue-900 font-medium">
-                  <p id="conf-baridimob-number" class="font-mono text-lg tracking-wider">00799999004403294836</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- RedotPay -->
-            <div class="p-6 border border-red-200 bg-red-50 rounded-2xl relative overflow-hidden md:col-span-2">
-              <div class="absolute top-0 right-0 w-24 h-24 bg-red-200 rounded-full -mr-12 -mt-12 opacity-50"></div>
-              <div class="relative z-10">
-                <h3 class="font-bold text-xl text-red-800 mb-2 flex items-center gap-2">
-                  <i class="fas fa-credit-card"></i> RedotPay
-                </h3>
-                <div class="flex flex-col md:flex-row gap-6 justify-between items-start">
-                  <div class="space-y-1 text-red-900 font-medium">
-                    <p>ID : <span id="conf-redotpay-id" class="font-mono text-2xl tracking-wider">1956595423</span></p>
-                    <p class="text-sm opacity-75">Binance Pay / USDT / RedotPay Transfer</p>
-                  </div>
-                  <div class="bg-white p-4 rounded-xl border border-red-100 shadow-sm w-full md:w-auto">
-                    <p class="text-xs text-gray-500 mb-1">Taux de conversion</p>
-                    <p class="font-bold text-gray-800">1 USD = <span id="conf-redotpay-rate">340</span> DZD</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- COMMANDER SECTION -->
-        <div id="client-order" class="client-tab-content hidden">
-          <h2 class="text-2xl font-bold mb-6 text-gray-800" data-i18n="order_title">Commander un Sponsor</h2>
-
-          <form id="orderForm" onsubmit="handleOrderSubmit(event)" class="space-y-6">
-            <div class="border rounded-xl p-4 bg-gray-50">
-              <label class="flex items-center gap-2 font-semibold text-gray-700 mb-2">
-                <input id="customOfferToggle" type="checkbox" class="w-4 h-4" onchange="toggleCustomOfferFields()">
-                Offre personnalisable
-              </label>
-              <div id="customOfferFields" class="grid grid-cols-1 md:grid-cols-3 gap-4 hidden">
-                <div>
-                  <label class="block text-sm font-semibold text-gray-700 mb-2">Mode</label>
-                  <select id="customOfferMode" class="w-full p-3 border rounded-xl bg-white"
-                    onchange="updateCustomOfferSummary()">
-                    <option value="dzd">Budget en DZD</option>
-                    <option value="usd">Budget en USD</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-sm font-semibold text-gray-700 mb-2">Budget</label>
-                  <input id="customOfferBudget" type="number" step="0.01" class="w-full p-3 border rounded-xl bg-white"
-                    oninput="updateCustomOfferSummary()">
-                </div>
-                <div>
-                  <label class="block text-sm font-semibold text-gray-700 mb-2">Durée (jours)</label>
-                  <input id="customOfferDuration" type="number" min="3" class="w-full p-3 border rounded-xl bg-white"
-                    oninput="updateCustomOfferSummary()">
-                </div>
-                <div class="md:col-span-3">
-                  <div id="customOfferSummary" class="text-sm text-gray-700 bg-white border rounded-xl p-3"></div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_platform">Plateforme</label>
-              <select id="platformSelect" onchange="updateFormLogic()"
-                class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
-                <option value="" data-i18n="opt_choose_platform">-- Choisir une plateforme --</option>
-                <option value="meta">Meta (Instagram / Facebook)</option>
-                <option value="tiktok">TikTok</option>
-              </select>
-            </div>
-
-            <!-- META SECTION -->
-            <div id="metaSection" class="hidden space-y-4 border-l-4 border-blue-500 pl-4 bg-blue-50 p-4 rounded-r-xl">
-              <h3 class="font-bold text-blue-800" data-i18n="meta_config">Configuration Meta</h3>
-              <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_objective">Objectif</label>
-                <select id="metaObjective" onchange="updateMetaLogic()"
-                  class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
-                  <option value="" data-i18n="opt_choose_objective">-- Choisir l'objectif --</option>
-                  <option value="followers" data-i18n="opt_followers">Plus d'abonnés</option>
-                  <option value="messages" data-i18n="opt_messages">Messages</option>
-                  <option value="conversion" data-i18n="opt_conversion">Conversion sur site</option>
-                </select>
-              </div>
-              <div id="metaFollowersOptions" class="hidden">
-                <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_target_network">Réseau
-                  cible pour les abonnés</label>
-                <div class="flex gap-4">
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="metaFollowersTarget"
-                      value="instagram" class="w-4 h-4 text-blue-600"> Instagram</label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="metaFollowersTarget"
-                      value="facebook" class="w-4 h-4 text-blue-600"> Facebook</label>
-                </div>
-              </div>
-              <div id="metaMessagesOptions" class="hidden">
-                <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_msg_dest">Réception des
-                  messages sur</label>
-                <div class="flex gap-4 flex-wrap">
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="metaMsgTarget"
-                      value="instagram" class="w-4 h-4 text-blue-600"> Instagram</label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="metaMsgTarget"
-                      value="facebook" class="w-4 h-4 text-blue-600"> Facebook</label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="metaMsgTarget"
-                      value="both" class="w-4 h-4 text-blue-600"> <span data-i18n="lbl_both">Les deux</span></label>
-                </div>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_insta_name">Nom du compte
-                    Instagram</label>
-                  <input type="text" id="metaInstaName" class="w-full p-3 border rounded-xl" placeholder="@moncompte"
-                    data-i18n="ph_insta">
-                </div>
-                <div>
-                  <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_fb_name">Nom de la page
-                    Facebook</label>
-                  <input type="text" id="metaFbName" class="w-full p-3 border rounded-xl" placeholder="Ma Page"
-                    data-i18n="ph_fb">
-                </div>
-              </div>
-            </div>
-
-            <!-- TIKTOK SECTION -->
-            <div id="tiktokSection" class="hidden space-y-4 border-l-4 border-black pl-4 bg-gray-50 p-4 rounded-r-xl">
-              <h3 class="font-bold text-gray-800" data-i18n="tiktok_config">Configuration TikTok</h3>
-              <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_objective">Objectif</label>
-                <select id="tiktokObjective" onchange="updateTikTokLogic()"
-                  class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-black outline-none">
-                  <option value="" data-i18n="opt_choose_objective">-- Choisir l'objectif --</option>
-                  <option value="conversion" data-i18n="opt_conversion">Site Web (Conversion)</option>
-                  <option value="messages" data-i18n="opt_messages">Messages</option>
-                </select>
-              </div>
-              <div id="tiktokMessagesOptions" class="hidden">
-                <label class="block text-sm font-semibold text-gray-700 mb-2" data-i18n="lbl_msg_dest">Destination des
-                  messages</label>
-                <div class="flex gap-4 flex-wrap">
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tiktokMsgTarget"
-                      value="tiktok" class="w-4 h-4 text-black"> TikTok</label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tiktokMsgTarget"
-                      value="facebook" class="w-4 h-4 text-black"> Facebook</label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tiktokMsgTarget"
-                      value="whatsapp" class="w-4 h-4 text-black"> WhatsApp</label>
-                </div>
-              </div>
-            </div>
-
-            <div id="websiteLinkSection" class="hidden">
-              <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_site_link">Lien du site
-                web</label>
-              <input type="url" id="websiteUrl" class="w-full p-3 border rounded-xl" placeholder="https://monsite.com"
-                data-i18n="ph_website">
-            </div>
-
-            <div id="commonFields" class="hidden space-y-4 pt-4 border-t">
-              <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_offer_chosen">Offre
-                  Choisie</label>
-                <select id="orderOfferSelect" class="w-full p-3 border rounded-xl outline-none"></select>
-              </div>
-              <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_pub_link">Lien de la
-                  publication (Post/Reel/Video)</label>
-                <input type="url" id="pubLink" class="w-full p-3 border rounded-xl" placeholder="https://..."
-                  data-i18n="ph_pub_link">
-              </div>
-              <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_payment_method">Moyen de
-                  paiement utilisé</label>
-                <select id="paymentMethodSelect" onchange="toggleRedotpayCalculator()"
-                  class="w-full p-3 border rounded-xl outline-none bg-white mb-4">
-                  <option value="" data-i18n="opt_choose_payment">-- Choisir --</option>
-                  <option value="ccp">CCP</option>
-                  <option value="baridimob">BaridiMob</option>
-                  <option value="redotpay">RedotPay</option>
-                  <option value="cash" data-i18n="opt_cash">Espèces / Autre</option>
-                </select>
-                <!-- RedotPay Calculator -->
-                <div id="redotpayCalculator" class="hidden mb-4">
-                  <div class="bg-red-50 border border-red-100 p-4 rounded-lg">
-                    <h4 class="font-bold text-red-800 mb-2 text-sm flex items-center gap-2"><i
-                        class="fas fa-calculator"></i> <span data-i18n="calc_title">Calculateur RedotPay</span></h4>
-                    <div class="mb-3 flex items-center justify-between bg-white p-2 rounded border border-red-100">
-                      <span id="calc-redotpay-id" class="text-xs font-mono font-bold text-gray-600">ID:
-                        1956595423</span>
-                      <button type="button" onclick="copyToClipboard('1956595423')"
-                        class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded">Copier</button>
-                    </div>
-                    <div class="flex gap-4 items-end">
-                      <div class="flex-1">
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">DZD</label>
-                        <input type="number" id="redotpayDzdAmount" oninput="calculateRedotpayUsd()"
-                          class="w-full p-2 border rounded-lg">
-                      </div>
-                      <div class="flex-1">
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">USD</label>
-                        <div id="redotpayUsdDisplay"
-                          class="font-mono text-xl font-bold text-red-600 bg-white p-2 rounded-lg border border-red-100 text-center">
-                          0.00 $</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_proof">Preuve de paiement
-                  (Photo)</label>
-                <div
-                  class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:bg-gray-50 transition-all cursor-pointer relative">
-                  <input type="file" id="paymentProof" accept="image/*"
-                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="previewFile(this)">
-                  <div id="filePreview" class="pointer-events-none">
-                    <i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
-                    <p class="text-gray-500" data-i18n="lbl_upload_proof_hint">Cliquez ou déposez votre reçu ici</p>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="lbl_client_note">Note
-                  (Optionnel)</label>
-                <textarea id="clientNote" rows="2" class="w-full p-3 border rounded-xl"
-                  placeholder="Ajoutez une note..." data-i18n="ph_client_note"></textarea>
-              </div>
-              <button type="submit"
-                class="w-full py-4 bg-gradient-to-r from-green-600 to-teal-600 text-white font-bold rounded-xl shadow-lg">
-                <i class="fas fa-paper-plane mr-2"></i> <span data-i18n="btn_submit">Envoyer la commande</span>
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- MES DEMANDES SECTION -->
-        <div id="client-requests" class="client-tab-content hidden">
-          <h2 class="text-2xl font-bold mb-4 text-gray-800">Mes Demandes</h2>
-          <div id="clientRequestsList" class="space-y-3"></div>
-        </div>
-      </div>
+  <!-- Demande envoyée -->
+  <section id="done" hidden>
+    <h2 data-i18n="doneH"></h2>
+    <p><span data-i18n="doneCode"></span> <strong id="dCode" dir="ltr"></strong></p>
+    <div id="dSummary" class="totals"></div>
+    <div id="dWhatsapp" hidden>
+      <p><b data-i18n="doneWaStep"></b></p>
+      <a class="button whatsapp big" id="dWaLink" target="_blank" rel="noopener" data-i18n="doneWaBtn"></a>
     </div>
-  </div>
+    <div id="dPay" class="note" hidden></div>
+    <p class="mute small" data-i18n="doneKeep"></p>
+    <div class="copyrow"><input id="dLink" readonly dir="ltr"><button id="dCopy" data-i18n="copy"></button></div>
+    <div class="actions"><a class="button" id="dOpen" data-i18n="openTrack"></a><button id="dNew" data-i18n="newReq"></button></div>
+  </section>
 
-  <!-- APP CONTAINER (DASHBOARD) -->
-  <div id="appContainer"
-    class="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100"
-    style="display:none;">
-    <div class="app-shell">
+  <div id="msg" class="msg" role="alert" hidden></div>
+</main>
 
-      <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+<script type="module">
+  import { lang, t, tr, money, duration, ltr, applyPage, setOverrides } from "./lib/i18n.js";
+  applyPage(document.getElementById("langs"));
+  document.title = "Studio — " + t("pageTitle");
 
-      <!-- SIDEBAR -->
-      <aside id="appSidebar" class="app-sidebar">
-        <div class="sidebar-brand">
-          <div class="sidebar-brand-icon"><i class="fas fa-handshake"></i></div>
-          <div class="min-w-0">
-            <div class="sidebar-brand-title">Hichem Sponsor</div>
-            <div class="sidebar-brand-sub">Gestion & Trésorerie</div>
-          </div>
-          <button type="button" onclick="toggleSidebar(false)" class="sidebar-close-btn"><i class="fas fa-times"></i></button>
-        </div>
+  // ---------- Page d'accueil « Plateau » ----------
+  const V = await import("./lib/vitrine.js");
+  V.fillPhotos();
+  V.riseTitle(document.getElementById("vTitle"), t("vTitle1"), t("vTitle2"));
+  V.beam(document.getElementById("vHero"));
+  function setLogo(name) {
+    const parts = String(name).trim().split(/\s+/);
+    const last = parts.length > 1 ? parts.pop() : "";
+    const logo = document.getElementById("studioName");
+    logo.replaceChildren(parts.join(" ") + (last ? " " : ""));
+    if (last) logo.append(Object.assign(document.createElement("i"), { textContent: last }));
+  }
+  setLogo("Studio");
+  function goTo(id) {
+    if ([...document.getElementById("tabs").children].some((b) => b.dataset.id === id)) selectTab(id);
+    // Le studio : on va droit au calendrier ; les autres services : en haut de « Réserver ».
+    const target = id === "studio" && !document.getElementById("shop").hidden ? document.querySelector('section[data-tab="studio"]') : document.getElementById("reserver");
+    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => goTo(b.dataset.go)));
+  // Le bouton flottant s'efface quand la réservation du studio est déjà à l'écran.
+  new IntersectionObserver(([e]) => document.getElementById("vFab").classList.toggle("away", e.isIntersecting), { threshold: .05 })
+    .observe(document.querySelector('section[data-tab="studio"]'));
+  function buildVitrine(enabled) {
+    const svc = enabled.filter((id) => id !== "studio");
+    const names = enabled.map((id) => t("tab_" + id));
+    document.getElementById("vMarquee").replaceChildren(...[...names, ...names].map((n) => Object.assign(document.createElement("span"), { textContent: n })));
+    document.getElementById("vGrid").replaceChildren(...svc.map((id, i) => {
+      const b = el("button", { type: "button", className: "v-card" },
+        el("div", { className: "pic" }, Object.assign(document.createElement("img"), { alt: "" })),
+        el("div", { className: "body" },
+          el("span", { className: "num", textContent: String(i + 1).padStart(2, "0") }),
+          el("b", { textContent: t("tab_" + id) }),
+          el("span", { className: "d", textContent: t("tabd_" + id) }),
+          el("span", { className: "go", textContent: t("vCardGo") + (document.dir === "rtl" ? " ←" : " →") })));
+      b.querySelector("img").dataset.photo = id;
+      b.onclick = () => goTo(id);
+      V.glow(b);
+      return b;
+    }));
+    V.fillPhotos(document.getElementById("vGrid"));
+    document.getElementById("vServices").hidden = !svc.length;
+    document.getElementById("vFab").hidden = !enabled.includes("studio");
+    document.querySelector('.v-btn[data-go="product"]').hidden = !enabled.includes("product");
+  }
 
-        <nav class="sidebar-nav">
-          <button id="tabBtn-dashboard" onclick="showTab('dashboard')"
-            class="tab-btn nav-item nav-item--top bg-blue-600 text-white font-bold">
-            <i class="fas fa-gauge-high nav-item-icon"></i><span>Dashboard</span>
-          </button>
+  // ---------- Contenu choisi par l'équipe : textes, photos, catalogues ----------
+  const SC = await import("./lib/sitecontent.js");
+  async function applySite(site, media) {
+    setOverrides(site.texts);
+    applyPage(null);
+    V.riseTitle(document.getElementById("vTitle"), t("vTitle1"), t("vTitle2"));
+    await Promise.all(Object.entries(site.photos || {}).map(async ([slot, id]) => { const src = await media(id); if (src) V.PHOTOS[slot] = src; }));
+    V.fillPhotos();
+    renderCarousels((site.carousels || []).filter((c) => c.media?.length), media);
+  }
+  // Un catalogue = un carrousel à faire glisser, comme une publication Instagram à plusieurs photos.
+  function renderCarousels(cars, media) {
+    const box = document.getElementById("vCarList");
+    const rtl = document.dir === "rtl";
+    box.replaceChildren(...cars.map((car) => {
+      const title = SC.pick(car.title, lang), caption = SC.pick(car.caption, lang);
+      const imgs = car.media.map(() => Object.assign(document.createElement("img"), { alt: "", loading: "lazy", decoding: "async" }));
+      const track = el("div", { className: "track", tabIndex: 0 }, ...imgs.map((img) => el("figure", { className: "slide" }, img)));
+      track.setAttribute("aria-label", title || t("vCarTitle"));
+      const dots = el("div", { className: "dots", ariaHidden: "true" }, ...car.media.map(() => el("i")));
+      const count = el("span", { className: "count", dir: "ltr" });
+      const prev = el("button", { type: "button", className: "nav prev", textContent: rtl ? "›" : "‹" });
+      const next = el("button", { type: "button", className: "nav next", textContent: rtl ? "‹" : "›" });
+      prev.setAttribute("aria-label", t("carPrev")); next.setAttribute("aria-label", t("carNext"));
+      const step = (d) => track.scrollBy({ left: d * track.clientWidth * (rtl ? -1 : 1), behavior: "smooth" });
+      prev.onclick = () => step(-1); next.onclick = () => step(1);
+      const sync = () => {
+        const i = Math.round(Math.abs(track.scrollLeft) / Math.max(1, track.clientWidth));
+        [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i));
+        count.textContent = `${i + 1}/${car.media.length}`;
+        prev.hidden = i === 0; next.hidden = i >= car.media.length - 1;
+      };
+      track.addEventListener("scroll", () => requestAnimationFrame(sync), { passive: true });
+      const card = el("article", { className: "v-car" }, el("div", { className: "frame" }, track, prev, next, count), dots);
+      if (title || caption) card.append(el("div", { className: "cap" }, ...(title ? [el("b", { textContent: title })] : []), ...(caption ? [el("p", { textContent: caption })] : [])));
+      if (car.media.length < 2) { dots.hidden = true; count.hidden = true; }
+      // Les photos se chargent quand le catalogue arrive à l'écran.
+      new IntersectionObserver(([e], obs) => {
+        if (!e.isIntersecting) return;
+        obs.disconnect();
+        car.media.forEach((id, j) => media(id).then((src) => { if (src) imgs[j].src = src; }));
+      }, { rootMargin: "300px" }).observe(card);
+      requestAnimationFrame(sync);
+      return card;
+    }));
+    document.getElementById("vCars").hidden = !cars.length;
+  }
 
-          <div class="nav-group" data-group="ventes">
-            <button type="button" class="nav-group-toggle" onclick="toggleNavGroup('ventes')" aria-expanded="false">
-              <span class="nav-group-toggle-icon"><i class="fas fa-users"></i></span>
-              <span class="nav-group-toggle-label">Ventes & Clients</span>
-              <i class="fas fa-chevron-down nav-group-chevron"></i>
-            </button>
-            <div class="nav-group-panel" id="navGroupPanel-ventes">
-              <div class="nav-group-panel-inner">
-                <button onclick="showTab('clients')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-users nav-item-icon"></i><span>Clients</span>
-                </button>
-                <button onclick="showTab('transactions')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-right-left nav-item-icon"></i><span>Transactions</span>
-                </button>
-                <button onclick="showTab('history')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-clock-rotate-left nav-item-icon"></i><span>Historique</span>
-                </button>
-                <button onclick="showTab('todo')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-list-check nav-item-icon"></i><span>Nouvelle To-Do</span>
-                </button>
-                <button onclick="showTab('offers')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-gift nav-item-icon"></i><span>Offres</span>
-                </button>
-                <button onclick="showTab('reminders')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-bell nav-item-icon"></i><span>Dettes/Relances</span>
-                </button>
-              </div>
-            </div>
-          </div>
+  const { db, trackingUrl } = await import("./lib/firebase.js");
+  const { doc, getDoc, getDocs, collection, query, where, writeBatch, serverTimestamp, Timestamp } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
+  const { priceCart, normalizeDzPhone, randomId, shortCode, whatsappLink, clientWhatsappText, buildClientOrder } = await import("./lib/studio-core.js");
 
-          <div class="nav-group" data-group="finances">
-            <button type="button" class="nav-group-toggle" onclick="toggleNavGroup('finances')" aria-expanded="false">
-              <span class="nav-group-toggle-icon"><i class="fas fa-sack-dollar"></i></span>
-              <span class="nav-group-toggle-label">Finances</span>
-              <i class="fas fa-chevron-down nav-group-chevron"></i>
-            </button>
-            <div class="nav-group-panel" id="navGroupPanel-finances">
-              <div class="nav-group-panel-inner">
-                <button id="tabBtn-expenses" onclick="showTab('expenses')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-receipt nav-item-icon"></i><span>Frais</span>
-                </button>
-                <button id="tabBtn-paiements" onclick="showTab('paiements')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-money-bill-wave nav-item-icon"></i><span>Paiements</span>
-                </button>
-                <button id="tabBtn-achats" onclick="showTab('achats')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-coins nav-item-icon"></i><span>Achats USD</span>
-                </button>
-              </div>
-            </div>
-          </div>
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const show = (text, bad = false) => { const m = $("msg"); m.textContent = text; m.className = "msg" + (bad ? " bad" : ""); m.hidden = !text; };
+  const errText = (e) => tr(e?.message || String(e));
 
-          <div class="nav-group" data-group="gestion">
-            <button type="button" class="nav-group-toggle" onclick="toggleNavGroup('gestion')" aria-expanded="false">
-              <span class="nav-group-toggle-icon"><i class="fas fa-briefcase"></i></span>
-              <span class="nav-group-toggle-label">Gestion</span>
-              <i class="fas fa-chevron-down nav-group-chevron"></i>
-            </button>
-            <div class="nav-group-panel" id="navGroupPanel-gestion">
-              <div class="nav-group-panel-inner">
-                <button onclick="showTab('ad-accounts')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-bullhorn nav-item-icon"></i><span>Comptes Pub</span>
-                </button>
-                <button onclick="showTab('requests')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-inbox nav-item-icon"></i><span>Demandes</span>
-                  <span id="requestsBadge" class="hidden bg-red-500 text-white text-xs px-2 py-0.5 rounded-full ml-auto">0</span>
-                </button>
-                <button id="tabBtn-performance" onclick="showTab('performance')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-chart-line nav-item-icon"></i><span>Performance Salariés</span>
-                </button>
-              </div>
-            </div>
-          </div>
+  let catalog = null;
+  let contact = { holdHours: 24 };
+  let cart = loadCart();
+  let busySlots = new Map(); // date → Set(HHMM) occupées
 
-          <div class="nav-group" data-group="systeme">
-            <button type="button" class="nav-group-toggle" onclick="toggleNavGroup('systeme')" aria-expanded="false">
-              <span class="nav-group-toggle-icon"><i class="fas fa-gear"></i></span>
-              <span class="nav-group-toggle-label">Système</span>
-              <i class="fas fa-chevron-down nav-group-chevron"></i>
-            </button>
-            <div class="nav-group-panel" id="navGroupPanel-systeme">
-              <div class="nav-group-panel-inner">
-                <button id="tabBtn-settings" onclick="showTab('settings')"
-                  class="tab-btn nav-item bg-gray-100 text-gray-700 font-bold">
-                  <i class="fas fa-gear nav-item-icon"></i><span>Paramètres</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </nav>
+  function loadCart() { try { return JSON.parse(localStorage.getItem("studio-cart") || "[]"); } catch { return []; } }
+  function saveCart() { try { localStorage.setItem("studio-cart", JSON.stringify(cart)); } catch { /* navigation privée */ } }
 
-        <div class="sidebar-footer">
-          <button onclick="logout()" class="sidebar-logout-btn">
-            <i class="fas fa-sign-out-alt"></i><span>Déconnexion</span>
-          </button>
-        </div>
-      </aside>
+  const TABS = ["product", "editing", "video", "ad", "studio"]; // ordre d'affichage
+  function selectTab(id) {
+    for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.id === id));
+    document.querySelectorAll("section[data-tab]").forEach((s) => (s.hidden = s.dataset.tab !== id));
+  }
 
-      <!-- MAIN COLUMN -->
-      <div class="app-main">
-        <header class="app-topbar fade-in">
-          <button type="button" onclick="toggleSidebar(true)" class="sidebar-toggle-btn">
-            <i class="fas fa-bars"></i>
-          </button>
-          <div class="flex-1 min-w-0">
-            <p id="globalLastUpdated" class="text-xs text-gray-500 dark:text-gray-400 truncate">Dernière mise à jour: —</p>
-          </div>
-          <div class="flex gap-2 md:gap-3 flex-wrap justify-end items-center">
-            <button onclick="toggleTheme()"
-              class="w-10 h-10 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl font-bold flex items-center justify-center hover:bg-gray-200 transition-all">
-              <i id="themeIcon" class="fas fa-moon"></i>
-            </button>
-            <button onclick="exportPDF()" class="px-4 py-2 bg-red-600 text-white rounded-xl font-bold"><i
-                class="fas fa-file-pdf mr-2"></i><span class="hidden lg:inline">Export PDF</span></button>
-            <button onclick="exportLocalBackup()" class="px-4 py-2 bg-green-600 text-white rounded-xl font-bold"
-              title="Sauvegarder en local"><i class="fas fa-download"></i><span class="hidden lg:inline ml-2">Sauvegarde
-                Locale</span></button>
-            <button onclick="document.getElementById('importBackupInput').click()"
-              class="px-4 py-2 bg-yellow-600 text-white rounded-xl font-bold" title="Restaurer depuis local"><i
-                class="fas fa-upload"></i><span class="hidden lg:inline ml-2">Restaurer</span></button>
-            <input type="file" id="importBackupInput" accept=".json" class="hidden" onchange="importLocalBackup(event)">
-            <button onclick="forceCloudSave()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold"><i
-                class="fas fa-save mr-2"></i><span class="hidden lg:inline">Sauvegarder</span></button>
-          </div>
-        </header>
-
-        <div class="app-content">
-          <div id="tabContentContainer" class="space-y-6"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODALS -->
-  <div id="modalContainer">
-    <!-- CLIENT MODAL -->
-    <div id="clientModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div
-        class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in border dark:border-gray-700">
-        <div class="flex justify-between items-center mb-6">
-          <h3 id="clientModalTitle" class="text-xl font-bold flex items-center gap-2 dark:text-white">
-            <i class="fas fa-user-plus text-blue-600"></i> Nouveau Client
-          </h3>
-          <button onclick="closeModal('clientModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <input id="newClientName" type="text" placeholder="Nom complet"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="newClientPhone" type="text" placeholder="Numéro WhatsApp"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="newClientInstagram" type="text" placeholder="Instagram (@mon_compte)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="newClientInstagramDm" type="text" placeholder="Lien de la discussion Instagram (https://www.instagram.com/direct/t/…)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="newClientFacebook" type="text" placeholder="Page Facebook"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <textarea id="newClientNotes" placeholder="Notes (optionnel)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white"
-            rows="3"></textarea>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('clientModal')"
-            class="px-6 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">Annuler</button>
-          <button onclick="addClient()"
-            class="px-6 py-2 bg-blue-600 text-white rounded-xl font-bold shadow-lg hover:bg-blue-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- OFFER MODAL -->
-    <div id="offerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2">
-            <i class="fas fa-gift text-purple-600"></i> Nouvelle Offre
-          </h3>
-          <button onclick="closeModal('offerModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <input id="newOfferName" type="text" placeholder="Nom de l'offre"
-            class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
-          <textarea id="newOfferDesc" placeholder="Description"
-            class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50"
-            rows="2"></textarea>
-          <div class="grid grid-cols-2 gap-4">
-            <input id="newOfferPrice" type="number" placeholder="Prix Vente (DZD)"
-              class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
-            <input id="newOfferCostPerUnit" type="number" step="0.01" placeholder="Coût ($)"
-              class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
-          </div>
-          <input id="newOfferDuration" type="text" placeholder="Durée (ex: 30 jours)"
-            class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('offerModal')"
-            class="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-xl font-bold">Annuler</button>
-          <button onclick="addOffer()"
-            class="px-6 py-2 bg-purple-600 text-white rounded-xl font-bold shadow-lg hover:bg-purple-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- EXPENSE MODAL -->
-    <div id="expenseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div
-        class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in border dark:border-gray-700">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2 dark:text-white">
-            <i class="fas fa-receipt text-rose-600"></i> Nouveau Frais
-          </h3>
-          <button onclick="closeModal('expenseModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <input id="expenseDate" type="date"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="expenseCategory" type="text" placeholder="Catégorie (ex: Internet, Loyer...)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <select id="expenseAccount"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-            <option value="liquide">Liquide</option>
-            <option value="baridimob">BaridiMob</option>
-            <option value="usdt">USDT</option>
-          </select>
-          <input id="expenseAmount" type="number" placeholder="Montant (DZD)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <textarea id="expenseNote" placeholder="Note (optionnel)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white"
-            rows="2"></textarea>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('expenseModal')"
-            class="px-6 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">Annuler</button>
-          <button onclick="addExpense()"
-            class="px-6 py-2 bg-rose-600 text-white rounded-xl font-bold shadow-lg hover:bg-rose-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="balancesModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div
-        class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in border dark:border-gray-700">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2 dark:text-white">
-            <i class="fas fa-sliders-h text-gray-600"></i> Ajuster les soldes
-          </h3>
-          <button onclick="closeModal('balancesModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <div class="text-xs text-gray-500 dark:text-gray-400">Tu modifies l'affichage des soldes via un ajustement
-            manuel (théorique + ajustement).</div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Liquide (DZD)</label>
-            <input id="balanceLiquideDesired" type="number"
-              class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-gray-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-            <div id="balanceLiquideTheo" class="text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">BaridiMob (DZD)</label>
-            <input id="balanceBaridiDesired" type="number"
-              class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-gray-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-            <div id="balanceBaridiTheo" class="text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Stock USDT</label>
-            <input id="balanceUsdtDesired" type="number" step="0.01"
-              class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-gray-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-            <div id="balanceUsdtTheo" class="text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
-          </div>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('balancesModal')"
-            class="px-6 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">Annuler</button>
-          <button onclick="saveBalancesAdjustments()"
-            class="px-6 py-2 bg-gray-900 text-white rounded-xl font-bold shadow-lg hover:bg-black transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PAYMENT MODAL -->
-    <div id="paymentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2">
-            <i class="fas fa-money-bill-wave text-orange-600"></i> Nouveau Paiement
-          </h3>
-          <button onclick="closeModal('paymentModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <div class="relative">
-            <input type="text" id="paymentClientSearch" placeholder="Rechercher un client..."
-              oninput="filterPaymentClientOptions(this.value)" autocomplete="off"
-              class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50">
-            <input type="hidden" id="paymentClientId" value="">
-            <div id="paymentClientDropdown" class="absolute z-50 w-full mt-1 bg-white border rounded-2xl shadow-lg max-h-60 overflow-y-auto" style="display:none;"></div>
-          </div>
-          <input id="paymentAmount" type="number" placeholder="Montant (DZD)"
-            class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50">
-          <select id="paymentMethod"
-            class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50">
-            <option value="Cash">Espèces</option>
-            <option value="BaridiMob">BaridiMob</option>
-            <option value="CCP">CCP</option>
-            <option value="USDT">USDT</option>
-          </select>
-          <textarea id="paymentNote" placeholder="Note (optionnel)"
-            class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50"
-            rows="2"></textarea>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('paymentModal')"
-            class="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-xl font-bold">Annuler</button>
-          <button onclick="addPayment()"
-            class="px-6 py-2 bg-orange-600 text-white rounded-xl font-bold shadow-lg hover:bg-orange-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- USD PURCHASE MODAL -->
-    <div id="usdPurchaseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div
-        class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in border dark:border-gray-700">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2 dark:text-white">
-            <i class="fas fa-dollar-sign text-teal-600"></i> Nouvel Achat USD
-          </h3>
-          <button onclick="closeModal('usdPurchaseModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <input id="usdAmount" type="number" step="0.01" placeholder="Montant USD ($)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-teal-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="usdRate" type="number" step="0.01" placeholder="Taux (DZD)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-teal-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <input id="usdSource" type="text" placeholder="Source (ex: Binance, CCP...)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-teal-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('usdPurchaseModal')"
-            class="px-6 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">Annuler</button>
-          <button onclick="addUsdPurchase()"
-            class="px-6 py-2 bg-teal-600 text-white rounded-xl font-bold shadow-lg hover:bg-teal-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- AD ACCOUNT MODAL -->
-    <div id="adAccountModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div
-        class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in border dark:border-gray-700">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2 dark:text-white">
-            <i class="fas fa-desktop text-indigo-600"></i> Nouveau Compte Pub
-          </h3>
-          <button onclick="closeModal('adAccountModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <input id="accName" type="text" placeholder="Nom du compte"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <select id="accPlatform"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-            <option value="meta">Meta (Facebook/Instagram)</option>
-            <option value="tiktok">TikTok Ads</option>
-          </select>
-          <input id="accBalance" type="number" step="0.01" placeholder="Solde Initial ($)"
-            class="w-full p-4 border dark:border-gray-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-gray-900 dark:text-white">
-          <div class="text-xs text-gray-500 dark:text-gray-400">Solde initial = le solde de départ du compte (avant
-            recharges et dépenses).</div>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('adAccountModal')"
-            class="px-6 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">Annuler</button>
-          <button onclick="addAdAccount()"
-            class="px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold shadow-lg hover:bg-indigo-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- EDIT TRANSACTION MODAL -->
-    <div id="editTransactionModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-      <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in">
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-xl font-bold flex items-center gap-2">
-            <i class="fas fa-edit text-blue-600"></i> Modifier Transaction
-          </h3>
-          <button onclick="closeModal('editTransactionModal')" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="space-y-4 mb-6">
-          <input id="editTxId" type="hidden">
-          <div>
-            <label class="block text-sm font-bold text-gray-700 mb-2">Date</label>
-            <input type="date" id="editTxDate" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 mb-2">Compte Publicitaire</label>
-            <select id="editTxAdAccountId" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
-                <option value="">-- Aucun compte (Organique) --</option>
-                <!-- This will be populated dynamically -->
-            </select>
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 mb-2">Montant (USD)</label>
-            <input id="editTxAmount" type="number" step="0.01" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 mb-2">Prix (DZD)</label>
-            <input id="editTxPrice" type="number" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-gray-700 mb-2">Durée (jours/mois)</label>
-            <input id="editTxDuration" type="text" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
-          </div>
-          <div class="flex items-center gap-4 p-4 border rounded-2xl bg-gray-50">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="editTxPaid" class="w-5 h-5 text-blue-600">
-              <span class="font-bold text-gray-700">Payé</span>
-            </label>
-          </div>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button onclick="closeModal('editTransactionModal')"
-            class="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-xl font-bold">Annuler</button>
-          <button onclick="saveEditTransaction()"
-            class="px-6 py-2 bg-blue-600 text-white rounded-xl font-bold shadow-lg hover:bg-blue-700 transition-all">Enregistrer</button>
-        </div>
-      </div>
-    </div>
-
-
-  </div>
-
-  <!-- OCR NOTEBOOK SCANNER MODAL -->
-  <div id="ocrScannerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
-    <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-2xl shadow-2xl fade-in max-h-[90vh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-xl font-bold flex items-center gap-2">
-          <i class="fas fa-clipboard-list text-purple-600"></i> Importer depuis Google Lens
-        </h3>
-        <button onclick="closeModal('ocrScannerModal')" class="text-gray-400 hover:text-gray-600">
-          <i class="fas fa-times text-xl"></i>
-        </button>
-      </div>
-      
-      <div id="textInputSection" class="space-y-4">
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Colle le texte de Google Lens ici :</label>
-          <textarea id="googleLensText" rows="10" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50" placeholder="Exemple:
-- Nada Para 7000✓✓
-- Big Synthia 4000✓
-- MC Esthetic 7000✓✓
-- Amine 3000✓
-- minuts (22) 2000✓"></textarea>
-        </div>
-        <button type="button" onclick="parseGoogleLensText()" class="w-full py-4 bg-gradient-to-r from-purple-600 to-indigo-500 text-white font-black rounded-2xl shadow-lg hover:shadow-purple-200 transition-all flex items-center justify-center gap-3">
-          <i class="fas fa-magic"></i> Analyser le texte
-        </button>
-      </div>
-      
-      <div id="validationSection" class="hidden space-y-4">
-        <h4 class="font-bold text-lg text-gray-800">Valide chaque sponsor :</h4>
-        <div id="validationContainer" class="space-y-4 max-h-[60vh] overflow-y-auto"></div>
-        <div class="flex gap-3">
-          <button onclick="validateAllAndCreate()" class="flex-1 py-3 bg-gradient-to-r from-green-600 to-emerald-500 text-white font-bold rounded-2xl shadow-lg hover:shadow-green-200 transition-all">
-            <i class="fas fa-check-double mr-2"></i> Tout valider et créer
-          </button>
-          <button onclick="resetTextScanner()" class="py-3 px-6 bg-gray-200 text-gray-700 font-bold rounded-2xl hover:bg-gray-300 transition-all">
-            <i class="fas fa-undo mr-2"></i> Recommencer
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- NEW CLIENT FROM OCR MODAL -->
-  <div id="newClientFromOcrModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-[60] p-4">
-    <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-xl font-bold flex items-center gap-2">
-          <i class="fas fa-user-plus text-green-600"></i> Nouveau Client
-        </h3>
-        <button onclick="closeModal('newClientFromOcrModal')" class="text-gray-400 hover:text-gray-600">
-          <i class="fas fa-times text-xl"></i>
-        </button>
-      </div>
-      <div class="space-y-4">
-        <input type="hidden" id="ocrClientName">
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Nom du client</label>
-          <input type="text" id="ocrNewClientName" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-green-500 outline-none bg-gray-50">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Page/Compte</label>
-          <input type="text" id="ocrNewClientPage" placeholder="ex: MaPageFacebook" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-green-500 outline-none bg-gray-50">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">WhatsApp</label>
-          <input type="tel" id="ocrNewClientWhatsapp" placeholder="06XXXXXXXX" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-green-500 outline-none bg-gray-50">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Ville</label>
-          <input type="text" id="ocrNewClientCity" placeholder="Alger" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-green-500 outline-none bg-gray-50">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Plateforme</label>
-          <select id="ocrNewClientPlatform" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-green-500 outline-none bg-gray-50">
-            <option value="facebook">Facebook</option>
-            <option value="instagram">Instagram</option>
-            <option value="tiktok">TikTok</option>
-            <option value="other">Autre</option>
-          </select>
-        </div>
-        <button onclick="saveClientFromOcr()" class="w-full py-4 bg-gradient-to-r from-green-600 to-emerald-500 text-white font-black rounded-2xl shadow-lg hover:shadow-green-200 transition-all">
-          <i class="fas fa-user-plus mr-2"></i> Créer le Client
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- CUSTOM OFFER FROM OCR MODAL -->
-  <div id="customOfferFromOcrModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-[60] p-4">
-    <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-xl font-bold flex items-center gap-2">
-          <i class="fas fa-tags text-orange-600"></i> Offre Personnalisée
-        </h3>
-        <button onclick="closeModal('customOfferFromOcrModal')" class="text-gray-400 hover:text-gray-600">
-          <i class="fas fa-times text-xl"></i>
-        </button>
-      </div>
-      <div class="space-y-4">
-        <input type="hidden" id="ocrOfferIndex">
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Nom de l'offre</label>
-          <input type="text" id="ocrCustomOfferName" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50" placeholder="ex: Test 3 jours">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Prix (DZD)</label>
-          <input type="number" id="ocrCustomOfferPrice" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Durée (jours)</label>
-          <input type="text" id="ocrCustomOfferDuration" placeholder="ex: 3 jours" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Description</label>
-          <textarea id="ocrCustomOfferDesc" rows="2" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none bg-gray-50" placeholder="Description de l'offre"></textarea>
-        </div>
-        <button onclick="saveCustomOfferFromOcr()" class="w-full py-4 bg-gradient-to-r from-orange-600 to-red-500 text-white font-black rounded-2xl shadow-lg hover:shadow-orange-200 transition-all">
-          <i class="fas fa-check mr-2"></i> Créer l'Offre
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MANUAL SPONSOR MODAL -->
-  <div id="manualSponsorModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-[60] p-4">
-    <div class="bg-white p-6 md:p-8 rounded-3xl w-full max-w-md shadow-2xl fade-in">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-xl font-bold flex items-center gap-2">
-          <i class="fas fa-plus-circle text-blue-600"></i> Ajouter un sponsor
-        </h3>
-        <button onclick="closeModal('manualSponsorModal')" class="text-gray-400 hover:text-gray-600">
-          <i class="fas fa-times text-xl"></i>
-        </button>
-      </div>
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Nom du client</label>
-          <input type="text" id="manualSponsorName" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50" placeholder="ex: Nada Para">
-        </div>
-        <div>
-          <label class="block text-sm font-bold text-gray-700 mb-2">Montant (DZD)</label>
-          <input type="number" id="manualSponsorAmount" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50" placeholder="ex: 7000">
-        </div>
-        <div class="flex items-center gap-3">
-          <input type="checkbox" id="manualSponsorPaid" class="w-5 h-5 text-blue-600 rounded">
-          <label for="manualSponsorPaid" class="text-sm font-bold text-gray-700">Payé</label>
-        </div>
-        <button onclick="saveManualSponsor()" class="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-500 text-white font-black rounded-2xl shadow-lg hover:shadow-blue-200 transition-all">
-          <i class="fas fa-plus mr-2"></i> Ajouter
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Scripts Order is Important -->
-  <!-- External Libraries -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <script src="assets/js/theme.js?v=36"></script>
-  <script src="assets/js/state.js?v=36"></script>
-  <script src="assets/js/security.js?v=1"></script>
-  <script src="assets/js/firebase-init.js?v=36"></script>
-  <script src="assets/js/utils.js?v=40"></script>
-  <script src="assets/js/messaging.js?v=2"></script>
-  <script src="assets/js/calculations.js?v=38"></script>
-  <script src="assets/js/core.js?v=38"></script>
-  <script src="assets/js/auth.js?v=36"></script>
-  <script src="assets/js/data-service.js?v=39"></script>
-  <script src="assets/js/ui-render.js?v=47"></script>
-  <script src="assets/js/invoice-assets.js?v=1"></script>
-  <script src="assets/js/ui-handlers.js?v=48"></script>
-  <script src="assets/js/payroll.js?v=4"></script>
-  <script src="assets/js/audit.js?v=1"></script>
-  <script src="assets/js/backup.js?v=2"></script>
-  <script src="assets/js/ext.js?v=1"></script>
-  <script src="assets/js/team.js?v=1"></script>
-  <script src="assets/js/primes.js?v=1"></script>
-  <script src="assets/js/invoice-flow.js?v=1"></script>
-  <script src="assets/js/accounting.js?v=2"></script>
-  <script src="assets/js/operations.js?v=1"></script>
-  <script src="assets/js/crm.js?v=3"></script>
-  <script src="assets/js/instagram-links.js?v=1"></script>
-  <script src="assets/js/stamps.js?v=1"></script>
-  <script src="assets/js/clientcare.js?v=3"></script>
-  <script src="assets/js/integrity.js?v=2"></script>
-  <script src="assets/js/myfinance.js?v=2"></script>
-  <script src="assets/js/finance-help.js?v=1"></script>
-  <script src="assets/js/guards.js?v=1"></script>
-  <script src="assets/js/daily.js?v=2"></script>
-  <script src="assets/js/clientprofit.js?v=1"></script>
-  <script src="assets/js/studio.js?v=2"></script>
-  <script src="assets/js/finance-core.js?v=3"></script>
-  <script src="assets/js/studio-platform.js?v=3"></script>
-  <script src="assets/js/control.js?v=2"></script>
-  <script src="assets/js/nav-groups.js?v=36"></script>
-  <script src="assets/js/client-space.js?v=38"></script>
-  <script src="assets/js/meta-live.js?v=39"></script>
-  <script src="assets/js/app.js?v=36"></script>
-  <script src="assets/js/demo.js?v=36"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(registration => {
-            console.log('ServiceWorker registration successful');
-          })
-          .catch(err => {
-            console.log('ServiceWorker registration failed: ', err);
-          });
-      });
+  const linePrice = (line) => { try { return { ok: true, p: priceCart(catalog, [line], Date.now()).lines[0] }; } catch (e) { return { ok: false, error: errText(e) }; } };
+  const priceText = (price) => (price === null ? t("onQuote") : money(price));
+  function renderPrice(box, line) {
+    const r = linePrice(line);
+    box.replaceChildren();
+    if (!r.ok) { box.append(el("span", { className: "bad", textContent: r.error })); return false; }
+    for (const d of r.p.details) box.append(el("div", { className: "detail" }, el("span", { textContent: tr(d.label) }), el("span", { className: "amt", textContent: money(d.amount) })));
+    box.append(el("div", { className: "detail strong" }, el("span", { textContent: t("price") }), el("span", { className: "amt", textContent: priceText(r.p.price) })));
+    return true;
+  }
+  // Options à cocher : une carte par option, avec son prix (fixe ou à l'heure) et sa description.
+  function checks(container, addons) {
+    container.replaceChildren(...addons.map((a) => {
+      const box = el("input", { type: "checkbox", value: a.id });
+      const price = "+" + money(a.price) + (a.unit === "hour" ? t("perHour") : "");
+      const text = el("span", { className: "opttext" }, el("span", { className: "optname", textContent: a.name }), el("span", { className: "optprice", textContent: price }));
+      if (a.description) text.append(el("span", { className: "optdesc", textContent: a.description }));
+      const card = el("label", { className: "optcard" }, box, text);
+      box.onchange = () => card.classList.toggle("on", box.checked);
+      return card;
+    }));
+  }
+  const checked = (container) => [...container.querySelectorAll("input:checked")].map((i) => i.value);
+  // Option comprise dans une autre option cochée (ex. shooting avec le mannequin) : grisée,
+  // décochée et marquée « incluse », pour qu'elle ne soit pas payée deux fois.
+  function syncIncluded(container, addons) {
+    const on = new Set(checked(container));
+    for (const card of container.children) {
+      const box = card.querySelector("input"), a = addons.find((x) => x.id === box.value);
+      const by = addons.find((x) => x.id !== a.id && on.has(x.id) && (x.includes || []).includes(a.id));
+      if (by) { box.checked = false; card.classList.remove("on"); }
+      box.disabled = !!by;
+      card.classList.toggle("incl", !!by);
+      card.querySelector(".optprice").textContent = by ? t("inclWith", { n: by.name }) : "+" + money(a.price) + (a.unit === "hour" ? t("perHour") : "");
     }
-  </script>
+  }
 
+  // ---------- Location studio ----------
+  // Calendrier du mois (jours complets en rouge, non cliquables) puis une case
+  // par tranche horaire : le client touche l'heure de début puis l'heure de fin.
+  const algiersNow = () => new Date(Date.now() + 3600e3); // heure d'Alger (UTC+1), lue en UTC
+  const today = () => algiersNow().toISOString().slice(0, 10);
+  const hmToMin = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const minToHm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const hhmm = (m) => minToHm(m).replace(":", "");
+  const ymd = (y, mo, d) => new Date(Date.UTC(y, mo, d)).toISOString().slice(0, 10);
+  const MONTHS = t("months"), WEEKDAYS = t("wd"), WEEKDAYS_LONG = t("wdLong");
+  const MONTHS_AHEAD = 6;
+
+  const sel = { date: "", start: null, end: null, waitingEnd: false };
+  const minSpan = () => { const st = catalog.studio; return Math.ceil(st.minMinutes / st.stepMinutes) * st.stepMinutes; };
+  const slotMsg = (text) => { $("sSlotMsg").textContent = text || ""; $("sSlotMsg").hidden = !text; };
+  let calMonth = null; // { y, m }
+  const loadedMonths = new Set();
+
+  // Tranches occupées (days/{date}) d'un mois entier, en une seule lecture.
+  // Un blocage expiré reste affiché occupé tant que l'équipe ne l'a pas libéré.
+  async function loadMonth(y, m) {
+    const key = `${y}-${m}`;
+    if (loadedMonths.has(key)) return;
+    const first = ymd(y, m, 1), last = ymd(y, m + 1, 0);
+    const snap = await getDocs(query(collection(db, "days"), where("date", ">=", first), where("date", "<=", last)));
+    for (let d = 1; d <= Number(last.slice(8)); d++) busySlots.set(ymd(y, m, d), new Set());
+    snap.forEach((s) => busySlots.set(s.id, new Set(Object.keys(s.data().slots || {}))));
+    loadedMonths.add(key);
+  }
+
+  /** Horaires et tranches du jour ({ m, state: free | busy | past }), ou null si fermé. */
+  function dayBlocks(date) {
+    const st = catalog.studio;
+    const dow = new Date(date + "T12:00:00Z").getUTCDay();
+    const hours = st.openingHours[String(dow)];
+    if (!hours || st.specialDates.some((s) => s.date === date && s.kind === "closed")) return null;
+    const busy = busySlots.get(date) || new Set();
+    const now = algiersNow();
+    const nowMin = date === today() ? now.getUTCHours() * 60 + now.getUTCMinutes() : date < today() ? Infinity : -1;
+    const blocks = [];
+    for (let m = hmToMin(hours.open); m + st.stepMinutes <= hmToMin(hours.close); m += st.stepMinutes) {
+      blocks.push({ m, state: m <= nowMin ? "past" : busy.has(hhmm(m)) ? "busy" : "free" });
+    }
+    return { hours, blocks };
+  }
+  const isFreeRange = (blocks, from, to) => {
+    const inRange = blocks.filter((b) => b.m >= from && b.m < to);
+    return inRange.length > 0 && inRange.length * catalog.studio.stepMinutes === to - from && inRange.every((b) => b.state === "free");
+  };
+  /** closed | past | full | part | free */
+  function dayStatus(date) {
+    if (date < today()) return "past";
+    const day = dayBlocks(date);
+    if (!day) return "closed";
+    const need = minSpan() / catalog.studio.stepMinutes;
+    let run = 0, best = 0;
+    for (const b of day.blocks) { run = b.state === "free" ? run + 1 : 0; best = Math.max(best, run); }
+    // Plus rien de libre aujourd'hui uniquement parce que l'heure est passée : gris, pas rouge.
+    if (best < need) return day.blocks.some((b) => b.state === "busy") ? "full" : "past";
+    return day.blocks.some((b) => b.state === "busy") ? "part" : "free";
+  }
+
+  function studioLine() {
+    return { service: "studio", date: sel.date, start: minToHm(sel.start ?? 0), durationMinutes: (sel.end ?? 0) - (sel.start ?? 0), addons: checked($("sAddons")) };
+  }
+
+  async function renderCalendar() {
+    const { y, m } = calMonth;
+    const td = today();
+    const idx = (o) => o.y * 12 + o.m;
+    const minIdx = Number(td.slice(0, 4)) * 12 + Number(td.slice(5, 7)) - 1;
+    $("sMonth").textContent = `${MONTHS[m]} ${y}`;
+    $("sPrev").disabled = idx(calMonth) <= minIdx;
+    $("sNext").disabled = idx(calMonth) >= minIdx + MONTHS_AHEAD;
+    const cal = $("sCal");
+    if (!loadedMonths.has(`${y}-${m}`)) {
+      cal.replaceChildren(el("p", { className: "mute small calwait", textContent: t("availLoading") }));
+      try { await loadMonth(y, m); } catch (e) { cal.replaceChildren(el("p", { className: "bad small calwait", textContent: t("availFail") + errText(e) })); return; }
+      if (calMonth.y !== y || calMonth.m !== m) return; // le client a changé de mois entre-temps
+    }
+    const cells = WEEKDAYS.map((w) => el("span", { className: "calwd", textContent: w }));
+    const firstDow = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    for (let i = 0; i < firstDow; i++) cells.push(el("span"));
+    const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    for (let d = 1; d <= days; d++) {
+      const date = ymd(y, m, d);
+      const status = dayStatus(date);
+      const b = el("button", { type: "button", textContent: String(d), title: t("st_" + status),
+        className: `calday ${status}` + (date === sel.date ? " on" : "") + (date === td ? " today" : "") });
+      b.disabled = status === "closed" || status === "past" || status === "full";
+      b.setAttribute("aria-label", `${d} ${MONTHS[m]} : ${t("st_" + status)}`);
+      b.onclick = () => pickDay(date);
+      cells.push(b);
+    }
+    cal.replaceChildren(...cells);
+  }
+
+  function pickDay(date) {
+    sel.date = date; sel.start = sel.end = null; sel.waitingEnd = false;
+    slotMsg("");
+    renderCalendar();
+    renderSlots();
+  }
+
+  function renderSlots() {
+    const box = $("sSlots");
+    $("sSlotLegend").hidden = !sel.date;
+    if (!sel.date) { box.replaceChildren(); $("sDayTitle").textContent = t("chooseDay"); $("sHours").textContent = ""; refreshStudioPrice(); return; }
+    const d = new Date(sel.date + "T12:00:00Z");
+    $("sDayTitle").textContent = `${WEEKDAYS_LONG[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+    const day = dayBlocks(sel.date);
+    if (!day) { $("sHours").textContent = t("closedDay"); box.replaceChildren(); refreshStudioPrice(); return; }
+    const st = catalog.studio;
+    $("sHours").textContent = t("openInfo", { o: ltr(day.hours.open), c: ltr(day.hours.close), m: duration(minSpan()) });
+    box.replaceChildren(...day.blocks.map((b) => {
+      const chosen = sel.start !== null && b.m >= sel.start && b.m < sel.end;
+      const chip = el("button", { type: "button", dir: "ltr", className: `slot ${b.state}` + (chosen ? " on" : ""), textContent: `${minToHm(b.m)} – ${minToHm(b.m + st.stepMinutes)}` });
+      chip.disabled = b.state !== "free";
+      chip.title = b.state === "busy" ? t("legBooked") : b.state === "past" ? t("pastHour") : "";
+      chip.setAttribute("aria-pressed", String(chosen));
+      chip.onclick = () => pickBlock(b.m, day.blocks);
+      return chip;
+    }));
+    refreshStudioPrice();
+  }
+
+  // 1er toucher : heure de début (la durée minimale est prise d'office) ;
+  // 2e toucher : heure de fin (la case touchée est incluse). Toucher avant le
+  // début le déplace ; un nouveau toucher après une sélection complète recommence.
+  function pickBlock(m, blocks) {
+    const st = catalog.studio;
+    slotMsg("");
+    if (sel.start !== null && sel.waitingEnd) {
+      if (m >= sel.start) {
+        const end = Math.max(m + st.stepMinutes, sel.start + minSpan());
+        if (isFreeRange(blocks, sel.start, end)) { sel.end = end; sel.waitingEnd = false; return renderSlots(); }
+        return slotMsg(t("conflictEnd"));
+      }
+      if (isFreeRange(blocks, m, sel.end)) { sel.start = m; sel.waitingEnd = false; return renderSlots(); }
+    }
+    const end = m + minSpan();
+    if (!isFreeRange(blocks, m, end)) return slotMsg(t("needFree", { d: duration(minSpan()), h: ltr(minToHm(m)) }));
+    sel.start = m; sel.end = end; sel.waitingEnd = true;
+    renderSlots();
+  }
+
+  function refreshStudioPrice() {
+    const ready = Boolean(sel.date) && sel.start !== null && sel.end !== null;
+    const range = $("sRange");
+    range.hidden = !ready;
+    if (ready) {
+      range.replaceChildren(el("b", { textContent: t("range", { a: ltr(minToHm(sel.start)), b: ltr(minToHm(sel.end)) }) }), ` · ${duration(sel.end - sel.start)}`,
+        el("span", { className: "mute small", textContent: sel.waitingEnd ? t("rangeWaitEnd") : t("rangeRestart") }));
+    }
+    $("sAdd").disabled = !ready || !renderPrice($("sPrice"), studioLine());
+    if (!ready) $("sPrice").replaceChildren(el("span", { className: "mute", textContent: sel.date ? t("pickStart") : t("pickDayFirst") }));
+  }
+
+  // Recharge les disponibilités (après un conflit) en gardant le jour choisi s'il reste libre.
+  async function refreshStarts() {
+    loadedMonths.clear(); busySlots.clear();
+    sel.start = sel.end = null; sel.waitingEnd = false;
+    await renderCalendar();
+    if (sel.date && ["closed", "past", "full"].includes(dayStatus(sel.date))) sel.date = "";
+    renderCalendar();
+    renderSlots();
+  }
+
+  function initStudio() {
+    const st = catalog.studio;
+    const td = today();
+    calMonth = { y: Number(td.slice(0, 4)), m: Number(td.slice(5, 7)) - 1 };
+    const move = (delta) => { const i = calMonth.y * 12 + calMonth.m + delta; calMonth = { y: Math.floor(i / 12), m: i % 12 }; renderCalendar(); };
+    $("sPrev").onclick = () => move(-1);
+    $("sNext").onclick = () => move(1);
+    checks($("sAddons"), st.addons || []);
+    $("sOptTitle").hidden = $("sOptHint").hidden = !(st.addons || []).length;
+    $("sAddons").onchange = refreshStudioPrice;
+    $("sAdd").onclick = () => addLine(studioLine());
+    renderSlots();
+    // Premier jour réservable proposé d'office (dans les 31 prochains jours).
+    renderCalendar().then(async () => {
+      for (let i = 0; i < 31 && !sel.date; i++) {
+        const dt = new Date(Date.parse(td + "T12:00:00Z") + i * 864e5);
+        try { await loadMonth(dt.getUTCFullYear(), dt.getUTCMonth()); } catch { break; }
+        const date = dt.toISOString().slice(0, 10);
+        if (["free", "part"].includes(dayStatus(date))) { sel.date = date; calMonth = { y: dt.getUTCFullYear(), m: dt.getUTCMonth() }; }
+      }
+      renderCalendar();
+      renderSlots();
+    });
+  }
+
+  // ---------- Autres services ----------
+  const secLabel = (s) => (s >= 60 ? (lang === "ar" ? `${s / 60} دقيقة` : `${s / 60} min`) : (lang === "ar" ? `${s} ثانية` : `${s} s`));
+  function initOthers() {
+    const pr = catalog.product, vi = catalog.video, ed = catalog.editing;
+    // Deux façons de commander : un pack fermé, ou « à la carte » (le client coche lui-même
+    // mannequin, voix off, montage…). Les packs marqués « à la carte » par l'équipe servent de base.
+    const carte = pr.packages.filter((p) => p.aLaCarte), packs = pr.packages.filter((p) => !p.aLaCarte);
+    const addons = pr.addons || [];
+    let mode = packs.length ? "pack" : "carte";
+    $("pMode").hidden = !(carte.length && packs.length);
+    $("pExtraHint").textContent = t("extraHint", { p: money(pr.extraPhotoPrice) });
+    checks($("pAddons"), addons);
+    const setMode = (m) => {
+      mode = m;
+      for (const b of $("pMode").children) b.setAttribute("aria-checked", String(b.dataset.mode === mode));
+      const list = mode === "carte" ? carte : packs;
+      $("pPack").replaceChildren(...list.map((p) => new Option(mode === "carte" && !p.price ? p.name : `${p.name} — ${money(p.price)}`, p.id)));
+      $("pPackLabel").hidden = mode === "carte" && list.length === 1;
+      $("pExtraLabel").hidden = mode === "carte";
+      // Options : seulement à la carte (s'il n'y a aucune base à la carte, elles restent proposées avec les packs).
+      $("pAddons").hidden = mode === "pack" && carte.length > 0;
+      pRefresh();
+    };
+    for (const b of $("pMode").children) b.onclick = () => setMode(b.dataset.mode);
+    const pLine = () => ({
+      service: "product",
+      packageId: $("pPack").value,
+      extraPhotos: mode === "carte" ? 0 : Math.max(0, Math.floor(Number($("pExtra").value) || 0)),
+      addons: $("pAddons").hidden ? [] : checked($("pAddons")),
+    });
+    const pRefresh = () => {
+      syncIncluded($("pAddons"), addons);
+      const k = pr.packages.find((x) => x.id === $("pPack").value);
+      $("pPackHint").textContent = mode === "carte" ? t("carteHint") : k ? t("packContent", { n: k.products, k: k.photosPerProduct, t: k.products * k.photosPerProduct }) : t("packHint");
+      $("pAdd").disabled = !renderPrice($("pPrice"), pLine());
+    };
+    $("pPack").onchange = $("pExtra").oninput = $("pAddons").onchange = pRefresh;
+    setMode(mode);
+    $("pAdd").onclick = () => addLine(pLine());
+
+    $("vFormat").replaceChildren(...vi.formats.map((f) => new Option(f, f)));
+    $("vReels").max = String(vi.maxReels);
+    $("vTiers").textContent = vi.volumeTiers.map((x) => t("tiers", { p: x.percent, n: x.minQty })).join(" · ");
+    checks($("vAddons"), vi.addons || []);
+    const vLine = () => ({ service: "video", reels: Math.floor(Number($("vReels").value) || 0), format: $("vFormat").value, addons: checked($("vAddons")) });
+    const vRefresh = () => ($("vAdd").disabled = !renderPrice($("vPrice"), vLine()));
+    $("vReels").oninput = $("vFormat").onchange = $("vAddons").onchange = vRefresh;
+    $("vAdd").onclick = () => addLine(vLine());
+    vRefresh();
+
+    $("eTier").replaceChildren(...ed.durationTiers.map((x) => new Option(t("upTo", { d: secLabel(x.maxSeconds), p: money(x.price) }), String(x.maxSeconds))));
+    $("eSubsLabel").textContent = t("subs", { p: money(ed.subtitlesPrice) });
+    $("eRevHint").textContent = t("revHint", { n: ed.includedRevisions });
+    const eLine = () => ({ service: "editing", videos: [{ seconds: Number($("eTier").value), subtitles: $("eSubs").checked, extraRevisions: Math.max(0, Math.floor(Number($("eRev").value) || 0)) }] });
+    const eRefresh = () => { $("eSubsCard").classList.toggle("on", $("eSubs").checked); $("eAdd").disabled = !renderPrice($("ePrice"), eLine()); };
+    $("eTier").onchange = $("eSubs").onchange = $("eRev").oninput = eRefresh;
+    $("eAdd").onclick = () => addLine(eLine());
+    eRefresh();
+
+    $("aAdd").onclick = () => addLine({ service: "ad", brief: $("aBrief").value.trim() });
+  }
+
+  // ---------- Panier ----------
+  function addLine(line) {
+    const r = linePrice(line);
+    if (!r.ok) return show(r.error, true);
+    try { priceCart(catalog, [...cart, line], Date.now()); } catch (e) { return show(errText(e), true); }
+    cart.push(line); saveCart(); show(""); renderCart();
+    $("cartBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function cartPricing() {
+    if (!cart.length) return null;
+    try { return priceCart(catalog, cart, Date.now()); } catch (e) { return { error: errText(e) }; }
+  }
+
+  function renderCart() {
+    const p = cartPricing();
+    $("cartEmpty").hidden = cart.length > 0;
+    $("contactForm").hidden = !cart.length;
+    $("cartTotals").hidden = !p || !!p.error;
+    const box = $("cartLines");
+    box.replaceChildren();
+    cart.forEach((line, i) => {
+      const priced = p && !p.error ? p.lines[i] : null;
+      const del = el("button", { className: "link", textContent: t("remove") });
+      del.onclick = () => { cart.splice(i, 1); saveCart(); renderCart(); };
+      box.append(el("div", { className: "cartline" },
+        el("span", { textContent: priced ? tr(priced.label) : t("tab_" + line.service) }),
+        el("span", { className: "amt", textContent: priced ? priceText(priced.price) : "" }),
+        del));
+    });
+    if (p && p.error) { show(p.error + t("removeLine"), true); $("send").disabled = true; return; }
+    $("send").disabled = !cart.length;
+    if (!p) return;
+    $("cartTotals").replaceChildren(...totalsRows(p));
+    const hasStudio = p.lines.some((l) => l.slotKeys && l.slotKeys.length);
+    $("holdInfo").textContent = hasStudio ? t("hold", { h: contact.holdHours }) : "";
+  }
+
+  function totalsRows(p) {
+    const row = (a, b, cls = "") => el("div", { className: "detail " + cls }, el("span", { textContent: a }), el("span", { className: "amt", textContent: b }));
+    if (p.total === null) return [row(t("subtotal"), money(p.subtotal)), row(t("total"), t("totalQuote"), "strong")];
+    const out = [row(t("subtotal"), money(p.subtotal))];
+    if (p.discount) out.push(row(p.discount.name, money(-p.discount.amount)));
+    out.push(row(t("total"), money(p.total), "strong"), row(t("deposit", { p: p.depositPercent }), money(p.deposit)), row(t("remaining"), money(p.remaining)));
+    return out;
+  }
+
+  // ---------- Envoi ----------
+  $("send").onclick = async () => {
+    const btn = $("send");
+    let phone;
+    const name = $("cName").value.trim().replace(/\s+/g, " ");
+    if (name.length < 2) { $("cName").focus(); return show(t("needName"), true); }
+    try { phone = normalizeDzPhone($("cPhone").value).e164; } catch (e) { $("cPhone").focus(); return show(errText(e), true); }
+    const pricing = cartPricing();
+    if (!pricing || pricing.error) return show(pricing?.error || t("emptyCart"), true);
+
+    btn.disabled = true; show(t("sending"));
+    const orderId = randomId(20), trackingToken = randomId(32);
+    const built = buildClientOrder({ orderId, trackingToken, name, phone, note: $("cNote").value.trim(), pricing, holdExpiresAtMs: Date.now() + contact.holdHours * 3600e3 });
+    const hold = built.holdExpiresAtMs ? Timestamp.fromMillis(built.holdExpiresAtMs) : null;
+    const batch = writeBatch(db);
+    batch.set(doc(db, "orders", orderId), { ...built.order, ...(hold ? { holdExpiresAt: hold } : {}), createdAt: serverTimestamp() });
+    batch.set(doc(db, "tracking", trackingToken), { ...built.tracking, holdExpiresAt: hold, createdAt: serverTimestamp() });
+    for (const [date, hms] of Object.entries(built.slots)) {
+      const entries = Object.fromEntries(hms.map((hm) => [hm, { o: orderId, s: "hold", u: hold }]));
+      batch.set(doc(db, "days", date), { date, slots: entries, lastOrderId: orderId, updatedAt: serverTimestamp() }, { merge: true });
+    }
+    try {
+      await batch.commit();
+    } catch (e) {
+      btn.disabled = false;
+      busySlots.clear();
+      if (e.code === "permission-denied" && built.slotKeys.length) {
+        show(t("slotTaken"), true);
+        cart = cart.filter((l) => l.service !== "studio"); saveCart(); renderCart(); selectTab("studio"); refreshStarts();
+      } else if (e.code === "permission-denied") {
+        show(t("ratesChanged"), true);
+      } else {
+        show(t("sendFail") + errText(e), true);
+      }
+      return;
+    }
+    cart = []; saveCart(); show("");
+    showDone({ orderId, trackingToken, name, pricing });
+  };
+
+  function showDone({ orderId, trackingToken, name, pricing }) {
+    const url = trackingUrl(trackingToken);
+    $("shop").hidden = true; $("done").hidden = false;
+    $("dCode").textContent = shortCode(orderId);
+    $("dSummary").replaceChildren(...pricing.lines.map((l) => el("div", { className: "detail" }, el("span", { textContent: tr(l.label) }), el("span", { className: "amt", textContent: priceText(l.price) }))), ...totalsRows(pricing));
+    $("dLink").value = url;
+    $("dOpen").href = url;
+    if (contact.whatsapp) {
+      // Message au studio, en français pour l'équipe ; il contient toujours le lien de suivi
+      // (sinon pas de bouton : le lien reste affiché plus bas).
+      try {
+        const text = clientWhatsappText({ code: shortCode(orderId), name, pricing, trackingUrl: url }) + (t("clientLang") ? `\nLangue du client : ${t("clientLang")}` : "");
+        $("dWaLink").href = whatsappLink(contact.whatsapp, text);
+        $("dWhatsapp").hidden = false;
+      } catch (e) { show(errText(e), true); }
+    }
+    const pay = [contact.depositNote, contact.baridimob && "BaridiMob : " + contact.baridimob, contact.ccp && "CCP : " + contact.ccp].filter(Boolean);
+    if (pricing.deposit && pay.length) { $("dPay").textContent = t("payDeposit", { p: money(pricing.deposit) }) + "\n" + pay.join("\n"); $("dPay").hidden = false; }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("dCopy").onclick = async () => { try { await navigator.clipboard.writeText($("dLink").value); $("dCopy").textContent = t("copied"); } catch { $("dLink").select(); } };
+  $("dNew").onclick = () => location.reload();
+
+  // ---------- Démarrage ----------
+  try {
+    const [c, k, st] = await Promise.all([getDoc(doc(db, "publicSettings", "catalog")), getDoc(doc(db, "publicSettings", "contact")),
+      getDoc(doc(db, "publicSettings", "site")).catch(() => null)]);
+    // Le contenu choisi par l'équipe ne doit jamais empêcher de réserver.
+    if (st?.exists()) await applySite(st.data(), SC.mediaLoader(db, { doc, getDoc })).catch(() => {});
+    if (!c.exists()) throw new Error(t("notPublished"));
+    catalog = c.data().catalog;
+    if (k.exists()) contact = { ...contact, ...k.data() };
+    if (contact.studioName) { setLogo(contact.studioName); document.title = contact.studioName + " — " + t("pageTitle"); }
+    $("provisional").hidden = !catalog.provisional;
+    const enabled = TABS.filter((id) => catalog[id].enabled);
+    $("tabs").replaceChildren(...enabled.map((id) => {
+      const b = el("button", { type: "button", role: "tab", className: "service" }, el("b", { textContent: t("tab_" + id) }), el("span", { textContent: t("tabd_" + id) }));
+      b.dataset.id = id;
+      b.onclick = () => selectTab(id);
+      return b;
+    }));
+    // Panier gardé d'une visite précédente : on retire ce qui n'est plus valable.
+    cart = cart.filter((l) => linePrice(l).ok);
+    saveCart();
+    initStudio(); initOthers();
+    selectTab(enabled[0]);
+    buildVitrine(enabled);
+    $("loading").hidden = true; $("shop").hidden = false;
+    renderCart();
+  } catch (e) {
+    $("loading").textContent = errText(e);
+    $("loading").className = "msg bad";
+  }
+</script>
 </body>
-
 </html>
