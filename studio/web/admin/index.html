@@ -702,6 +702,10 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
   function otherFromCatalog(c) {
     const o = JSON.parse(JSON.stringify({ product: c.product, video: c.video, editing: c.editing, ad: c.ad }));
     o.video.formatsText = (o.video.formats || []).join(", ");
+    // « Inclut » s'affiche avec les noms des options, plus parlants que leurs identifiants.
+    for (const list of [o.product.addons, o.video.addons]) {
+      for (const a of list) a.includesText = (a.includes || []).map((id) => list.find((x) => x.id === id)?.name ?? id).join(", ");
+    }
     return o;
   }
   function numField(label, obj, key, step = 100, min = 0) {
@@ -720,9 +724,16 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     const draw = () => {
       const head = el("tr", {}, ...cols.map((c) => el("th", { textContent: c[1] })), el("th"));
       const rows = arr.map((item, i) => el("tr", {}, ...cols.map(([key, title, type = "number", step = 100]) => {
+        if (type === "checkbox") {
+          const c = el("input", { type: "checkbox", checked: !!item[key] });
+          c.onchange = () => (item[key] = c.checked);
+          c.setAttribute("aria-label", title);
+          return el("td", {}, c);
+        }
         const f = input(item[key] ?? "", "", (v) => (item[key] = type === "number" ? (v.trim() === "" ? 0 : Number(v)) : v), type);
         if (type === "number") { f.min = "0"; f.step = String(step); }
         if (key === "description") { f.maxLength = 160; f.placeholder = "facultatif"; }
+        if (key === "includesText") f.placeholder = "ex. Shooting";
         f.setAttribute("aria-label", title);
         return el("td", {}, f);
       }), el("td", {}, Object.assign(el("button", { textContent: "Retirer" }), {
@@ -735,8 +746,9 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     draw();
     return wrap;
   }
-  const addonCols = [["name", "Option", "text"], ["price", "Prix (DA)"], ["description", "Description pour le client", "text"]];
-  const newAddon = () => ({ name: "", price: 0, description: "" });
+  const addonCols = [["name", "Option", "text"], ["price", "Prix (DA)"], ["description", "Description pour le client", "text"],
+    ["includesText", "Inclut gratuitement (noms d'options, séparés par des virgules)", "text"]];
+  const newAddon = () => ({ name: "", price: 0, description: "", includesText: "" });
   function renderOther() {
     const { product: p, video: v, editing: e, ad } = other;
     const block = (title, ...kids) => el("div", { className: "otherblock" }, el("h3", { textContent: title }), ...kids);
@@ -744,8 +756,8 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     $("otherForm").replaceChildren(
       block("Shooting produit",
         enabledBox(p, "Proposé aux clients"),
-        el("p", { className: "mute small", textContent: "Packs : nombre de produits, photos par produit et prix du pack." }),
-        listEditor(p.packages, [["name", "Nom du pack", "text"], ["products", "Produits", "number", 1], ["photosPerProduct", "Photos / produit", "number", 1], ["price", "Prix (DA)"]],
+        el("p", { className: "mute small", textContent: "Packs : nombre de produits, photos par produit et prix du pack. Cochez « À la carte » pour une base où le client compose lui-même avec les options (mannequin, voix off…) ; les autres packs sont vendus tels quels, sans options." }),
+        listEditor(p.packages, [["name", "Nom du pack", "text"], ["products", "Produits", "number", 1], ["photosPerProduct", "Photos / produit", "number", 1], ["price", "Prix (DA)"], ["aLaCarte", "À la carte", "checkbox"]],
           () => ({ name: "", products: 1, photosPerProduct: 3, price: 0 }), "+ Ajouter un pack"),
         el("div", { className: "grid3" }, numField("Photo supplémentaire (DA)", p, "extraPhotoPrice"), numField("Prix minimum (DA)", p, "minPrice")),
         el("p", { className: "mute small", textContent: "Options à cocher (prix ajouté une fois) :" }),
@@ -781,7 +793,19 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     });
   }
   const cleanAddon = (a) => ({ name: String(a.name || "").trim(), price: a.price, ...(String(a.description || "").trim() ? { description: String(a.description).trim() } : {}) });
-  const cleanPack = (k) => ({ name: String(k.name || "").trim(), products: k.products, photosPerProduct: k.photosPerProduct, price: k.price });
+  const cleanPack = (k) => ({ name: String(k.name || "").trim(), products: k.products, photosPerProduct: k.photosPerProduct, price: k.price, ...(k.aLaCarte ? { aLaCarte: true } : {}) });
+  /** « Inclut » saisi en noms d'options → identifiants ; un nom inconnu est signalé avant publication. */
+  function withIncludes(raw, list) {
+    return list.map((a, i) => {
+      const names = String(raw[i].includesText || "").split(",").map((s) => s.trim()).filter(Boolean);
+      const ids = names.map((n) => {
+        const b = list.find((x) => x.name.toLowerCase() === n.toLowerCase());
+        if (!b) throw new Error(`Option « ${a.name} » : « ${n} » ne correspond à aucune option de la liste.`);
+        return b.id;
+      });
+      return ids.length ? { ...a, includes: ids } : a;
+    });
+  }
 
   /** Catalogue complet à partir des deux formulaires (studio + autres tarifs). */
   function buildCatalog() {
@@ -789,8 +813,8 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     const studio = studioFromGrid(payload, currentCatalog.studio);
     const o = JSON.parse(JSON.stringify(other));
     o.product.packages = withIds(o.product.packages, "pack", cleanPack);
-    o.product.addons = withIds(o.product.addons, "option", cleanAddon);
-    o.video.addons = withIds(o.video.addons, "option", cleanAddon);
+    o.product.addons = withIncludes(o.product.addons, withIds(o.product.addons, "option", cleanAddon));
+    o.video.addons = withIncludes(o.video.addons, withIds(o.video.addons, "option", cleanAddon));
     o.video.formats = String(o.video.formatsText || "").split(",").map((s) => s.trim()).filter(Boolean);
     delete o.video.formatsText;
     o.video.volumeTiers.sort((a, b) => a.minQty - b.minQty);
