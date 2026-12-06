@@ -101,9 +101,13 @@
     <section data-tab="product" hidden>
       <h2 data-i18n="productH"></h2>
       <p class="desc" data-i18n="productDesc"></p>
+      <div id="pMode" class="modes" role="radiogroup" hidden>
+        <button type="button" role="radio" data-mode="pack" data-i18n="modePack"></button>
+        <button type="button" role="radio" data-mode="carte" data-i18n="modeCarte"></button>
+      </div>
       <div class="grid3">
-        <label><span data-i18n="pack"></span><select id="pPack"></select><span class="hint" id="pPackHint"></span></label>
-        <label><span data-i18n="extra"></span><input id="pExtra" type="number" inputmode="numeric" min="0" max="500" value="0"><span class="hint" id="pExtraHint"></span></label>
+        <label id="pPackLabel"><span data-i18n="pack"></span><select id="pPack"></select><span class="hint" id="pPackHint"></span></label>
+        <label id="pExtraLabel"><span data-i18n="extra"></span><input id="pExtra" type="number" inputmode="numeric" min="0" max="500" value="0"><span class="hint" id="pExtraHint"></span></label>
       </div>
       <div id="pAddons" class="checks"></div>
       <h3 data-i18n="priceTitle"></h3>
@@ -332,6 +336,19 @@
     }));
   }
   const checked = (container) => [...container.querySelectorAll("input:checked")].map((i) => i.value);
+  // Option comprise dans une autre option cochée (ex. shooting avec le mannequin) : grisée,
+  // décochée et marquée « incluse », pour qu'elle ne soit pas payée deux fois.
+  function syncIncluded(container, addons) {
+    const on = new Set(checked(container));
+    for (const card of container.children) {
+      const box = card.querySelector("input"), a = addons.find((x) => x.id === box.value);
+      const by = addons.find((x) => x.id !== a.id && on.has(x.id) && (x.includes || []).includes(a.id));
+      if (by) { box.checked = false; card.classList.remove("on"); }
+      box.disabled = !!by;
+      card.classList.toggle("incl", !!by);
+      card.querySelector(".optprice").textContent = by ? t("inclWith", { n: by.name }) : "+" + money(a.price) + (a.unit === "hour" ? t("perHour") : "");
+    }
+  }
 
   // ---------- Location studio ----------
   // Calendrier du mois (jours complets en rouge, non cliquables) puis une case
@@ -530,18 +547,41 @@
   const secLabel = (s) => (s >= 60 ? (lang === "ar" ? `${s / 60} دقيقة` : `${s / 60} min`) : (lang === "ar" ? `${s} ثانية` : `${s} s`));
   function initOthers() {
     const pr = catalog.product, vi = catalog.video, ed = catalog.editing;
-    $("pPack").replaceChildren(...pr.packages.map((p) => new Option(`${p.name} — ${money(p.price)}`, p.id)));
+    // Deux façons de commander : un pack fermé, ou « à la carte » (le client coche lui-même
+    // mannequin, voix off, montage…). Les packs marqués « à la carte » par l'équipe servent de base.
+    const carte = pr.packages.filter((p) => p.aLaCarte), packs = pr.packages.filter((p) => !p.aLaCarte);
+    const addons = pr.addons || [];
+    let mode = packs.length ? "pack" : "carte";
+    $("pMode").hidden = !(carte.length && packs.length);
     $("pExtraHint").textContent = t("extraHint", { p: money(pr.extraPhotoPrice) });
-    checks($("pAddons"), pr.addons || []);
-    const pLine = () => ({ service: "product", packageId: $("pPack").value, extraPhotos: Math.max(0, Math.floor(Number($("pExtra").value) || 0)), addons: checked($("pAddons")) });
+    checks($("pAddons"), addons);
+    const setMode = (m) => {
+      mode = m;
+      for (const b of $("pMode").children) b.setAttribute("aria-checked", String(b.dataset.mode === mode));
+      const list = mode === "carte" ? carte : packs;
+      $("pPack").replaceChildren(...list.map((p) => new Option(mode === "carte" && !p.price ? p.name : `${p.name} — ${money(p.price)}`, p.id)));
+      $("pPackLabel").hidden = mode === "carte" && list.length === 1;
+      $("pExtraLabel").hidden = mode === "carte";
+      // Options : seulement à la carte (s'il n'y a aucune base à la carte, elles restent proposées avec les packs).
+      $("pAddons").hidden = mode === "pack" && carte.length > 0;
+      pRefresh();
+    };
+    for (const b of $("pMode").children) b.onclick = () => setMode(b.dataset.mode);
+    const pLine = () => ({
+      service: "product",
+      packageId: $("pPack").value,
+      extraPhotos: mode === "carte" ? 0 : Math.max(0, Math.floor(Number($("pExtra").value) || 0)),
+      addons: $("pAddons").hidden ? [] : checked($("pAddons")),
+    });
     const pRefresh = () => {
+      syncIncluded($("pAddons"), addons);
       const k = pr.packages.find((x) => x.id === $("pPack").value);
-      $("pPackHint").textContent = k ? t("packContent", { n: k.products, k: k.photosPerProduct, t: k.products * k.photosPerProduct }) : t("packHint");
+      $("pPackHint").textContent = mode === "carte" ? t("carteHint") : k ? t("packContent", { n: k.products, k: k.photosPerProduct, t: k.products * k.photosPerProduct }) : t("packHint");
       $("pAdd").disabled = !renderPrice($("pPrice"), pLine());
     };
     $("pPack").onchange = $("pExtra").oninput = $("pAddons").onchange = pRefresh;
+    setMode(mode);
     $("pAdd").onclick = () => addLine(pLine());
-    pRefresh();
 
     $("vFormat").replaceChildren(...vi.formats.map((f) => new Option(f, f)));
     $("vReels").max = String(vi.maxReels);
