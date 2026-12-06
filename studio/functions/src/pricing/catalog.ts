@@ -52,6 +52,8 @@ export interface ProductPackage {
   products: number;
   photosPerProduct: number;
   price: number;
+  /** À la carte : le client compose lui-même avec les options (au moins une) ; sinon pack fermé. */
+  aLaCarte?: boolean;
 }
 
 export type AddonUnit = "booking" | "hour";
@@ -64,6 +66,8 @@ export interface Addon {
   unit?: AddonUnit;
   /** Texte court affiché au client sous la case à cocher. */
   description?: string;
+  /** Options (ids) offertes quand celle-ci est cochée, ex. mannequin → shooting compris. */
+  includes?: string[];
 }
 
 export interface ProductConfig {
@@ -248,7 +252,7 @@ const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(
 function addons(v: unknown, field: string, allowHourly = false): Addon[] {
   if (!Array.isArray(v) || v.length > 30) invalid(`${field} invalide.`);
   const ids = new Set<string>();
-  return v.map((a, i) => {
+  const out = v.map((a, i) => {
     if (!isObj(a)) invalid(`${field}[${i}] invalide.`);
     const id = text(a.id, `${field}[${i}].id`, 40);
     if (!ID_RE.test(id) || ids.has(id)) invalid(`${field}[${i}].id invalide ou en double.`);
@@ -259,8 +263,23 @@ function addons(v: unknown, field: string, allowHourly = false): Addon[] {
       out.unit = "hour";
     }
     if (a.description !== undefined && a.description !== "") out.description = text(a.description, `${field}[${i}].description`, 160);
+    if (a.includes !== undefined) {
+      if (!Array.isArray(a.includes) || a.includes.length > 30) invalid(`${field}[${i}].includes invalide.`);
+      const inc = [...new Set(a.includes.map((x, j) => text(x, `${field}[${i}].includes[${j}]`, 40)))];
+      if (inc.length) out.includes = inc;
+    }
     return out;
   });
+  // Une option ne peut inclure que d'autres options de la même liste, et sur un seul niveau
+  // (une option incluse n'inclut rien elle-même) : le prix reste sans ambiguïté.
+  for (const a of out) {
+    for (const id of a.includes ?? []) {
+      const b = out.find((x) => x.id === id);
+      if (!b || b.id === a.id) invalid(`${field} : « ${a.name} » inclut une option inconnue.`);
+      if (b.includes?.length) invalid(`${field} : « ${b.name} » est incluse dans « ${a.name} » et ne peut pas inclure d'autres options.`);
+    }
+  }
+  return out;
 }
 
 /**
@@ -350,13 +369,15 @@ export function assertCatalog(c: unknown): Catalog {
     const id = text(k.id, `packages[${i}].id`, 40);
     if (!ID_RE.test(id) || pkgIds.has(id)) invalid(`Pack ${i} : identifiant invalide ou en double.`);
     pkgIds.add(id);
-    return {
+    const pkg: ProductPackage = {
       id,
       name: text(k.name, `packages[${i}].name`),
       products: intIn(k.products, `packages[${i}].products`, 1, 1000),
       photosPerProduct: intIn(k.photosPerProduct, `packages[${i}].photosPerProduct`, 1, 100),
       price: assertDzd(k.price, `packages[${i}].price`),
     };
+    if (k.aLaCarte !== undefined && bool(k.aLaCarte, `packages[${i}].aLaCarte`)) pkg.aLaCarte = true;
+    return pkg;
   });
   const product: ProductConfig = {
     enabled: bool(p.enabled, "product.enabled"),

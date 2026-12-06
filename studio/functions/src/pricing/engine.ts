@@ -82,12 +82,23 @@ function addonsTotal(ids: unknown, available: Addon[], details: PriceDetail[], d
   if (ids === undefined) return 0;
   if (!Array.isArray(ids) || ids.length > available.length) invalid("Options invalides.");
   const seen = new Set<string>();
+  for (const id of ids) {
+    if (!available.some((x) => x.id === id) || seen.has(String(id))) invalid("Option inconnue ou en double.", { option: id });
+    seen.add(String(id));
+  }
+  // Option comprise dans une autre option cochée (ex. shooting avec mannequin) : offerte.
+  const includedBy = new Map<string, string>();
+  for (const a of available) {
+    if (!seen.has(a.id)) continue;
+    for (const inc of a.includes ?? []) if (!includedBy.has(inc)) includedBy.set(inc, a.name);
+  }
   let sum = 0;
   for (const id of ids) {
-    const a = available.find((x) => x.id === id);
-    if (!a || seen.has(String(id))) invalid("Option inconnue ou en double.", { option: id });
-    seen.add(String(id));
-    if (a.unit === "hour") {
+    const a = available.find((x) => x.id === id)!;
+    const by = includedBy.get(a.id);
+    if (by) {
+      details.push({ label: `${a.name} · inclus avec ${by}`, amount: 0 });
+    } else if (a.unit === "hour") {
       // Option à l'heure (location studio) : prix × durée, arrondi au dinar.
       const amount = divRound(a.price * durationMinutes, 60);
       const h = durationMinutes % 60 ? `${Math.floor(durationMinutes / 60)} h ${durationMinutes % 60}` : `${durationMinutes / 60} h`;
@@ -176,7 +187,10 @@ function priceProduct(cat: Catalog, raw: Record<string, unknown>, id: string): P
   if (!pkg) invalid("Pack inconnu.", { packageId: raw.packageId });
   const extra = raw.extraPhotos ?? 0;
   if (typeof extra !== "number" || !Number.isSafeInteger(extra) || extra < 0 || extra > 500) invalid("Nombre de photos supplémentaires invalide.");
-  const details: PriceDetail[] = [{ label: `${pkg.name} (${pkg.products} produits × ${pkg.photosPerProduct} photos)`, amount: pkg.price }];
+  if (pkg.aLaCarte && (!Array.isArray(raw.addons) || raw.addons.length === 0)) invalid("Cochez au moins une option.");
+  const details: PriceDetail[] = pkg.aLaCarte
+    ? pkg.price > 0 ? [{ label: `${pkg.name} · base`, amount: pkg.price }] : []
+    : [{ label: `${pkg.name} (${pkg.products} produits × ${pkg.photosPerProduct} photos)`, amount: pkg.price }];
   let price = pkg.price;
   if (extra > 0) {
     const amount = extra * cfg.extraPhotoPrice;

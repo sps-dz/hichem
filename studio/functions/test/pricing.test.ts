@@ -158,6 +158,35 @@ test("shooting produit : prix du pack + photos supplémentaires", () => {
   throwsMsg(() => price(c, [{ service: "product", packageId: "p5", addons: ["fond", "fond"] }]), /double|Options/);
 });
 
+test("vidéo créative à la carte : au moins une option, le mannequin comprend le shooting", () => {
+  const c = clone();
+  c.product.minPrice = 0;
+  c.product.packages.push({ id: "carte", name: "Vidéo créative", products: 1, photosPerProduct: 1, price: 0, aLaCarte: true });
+  c.product.addons = [
+    { id: "mannequin", name: "Mannequin", price: 3000, includes: ["shooting"] },
+    { id: "voixoff", name: "Voix off", price: 1800 },
+    { id: "montage", name: "Montage", price: 2400 },
+    { id: "shooting", name: "Shooting", price: 2000 },
+  ];
+  assert.deepEqual(assertCatalog(c), c);
+  const p = (addons: string[]) => price(c, [{ service: "product", packageId: "carte", addons }]).lines[0];
+  throwsMsg(() => p([]), /au moins une option/);
+  assert.equal(p(["shooting", "montage"]).price, 4400);
+  assert.equal(p(["mannequin", "voixoff", "montage"]).price, 7200);
+  // Shooting coché avec le mannequin : affiché, mais à 0 DA.
+  const l = p(["shooting", "mannequin", "montage"]);
+  assert.equal(l.price, 5400);
+  assert.deepEqual(l.details.find((d) => d.label.startsWith("Shooting")), { label: "Shooting · inclus avec Mannequin", amount: 0 });
+  // Un pack fermé garde son prix, options facultatives.
+  assert.equal(price(c, [{ service: "product", packageId: "p5" }]).lines[0].price, 12000);
+
+  const bad = clone();
+  bad.product.addons = [{ id: "a", name: "A", price: 1, includes: ["zz"] }];
+  throwsMsg(() => assertCatalog(bad), /inconnue/);
+  bad.product.addons = [{ id: "a", name: "A", price: 1, includes: ["b"] }, { id: "b", name: "B", price: 1, includes: ["a"] }];
+  throwsMsg(() => assertCatalog(bad), /ne peut pas inclure/);
+});
+
 test("shooting vidéo : prix par vidéo et remise de volume par palier", () => {
   const c = clone();
   const v = (reels: number) => price(c, [{ service: "video", reels, format: "9:16" }]).lines[0].price;
