@@ -38,6 +38,43 @@
   <p data-i18n="vSvcLead"></p>
   <div class="v-grid" id="vGrid"></div>
 </section>
+<!-- Offres sponsoring : simulateur jours / budget → vues estimées, commande sur WhatsApp -->
+<section class="v-sect" id="vSponsor" aria-labelledby="vSpTitle">
+  <h2 id="vSpTitle" data-i18n="vSpTitle"></h2>
+  <p data-i18n="vSpLead"></p>
+  <div class="sp">
+    <div class="sp-modes" id="spModes" role="radiogroup" data-i18n-aria="spGoal">
+      <button type="button" role="radio" data-plan="test"><b data-i18n="spTest"></b><span data-i18n="spTestD"></span></button>
+      <button type="button" role="radio" data-plan="vente"><b data-i18n="spVente"></b><span data-i18n="spVenteD"></span></button>
+    </div>
+    <div class="sp-body">
+      <div class="sp-controls">
+        <div class="sp-field">
+          <div class="sp-lab"><label for="spDays" data-i18n="spDays"></label><output id="spDaysOut" for="spDays"></output></div>
+          <input type="range" id="spDays" min="3" max="30" step="1" value="7">
+          <div class="sp-presets" id="spPresets"></div>
+        </div>
+        <div class="sp-field">
+          <div class="sp-lab"><label for="spAmount" data-i18n="spBudget"></label><output id="spPerDay"></output></div>
+          <input type="range" id="spBudget" step="500" data-i18n-aria="spBudget">
+          <div class="sp-money">
+            <input id="spAmount" type="number" inputmode="decimal" min="0" dir="ltr">
+            <select id="spCur" data-i18n-aria="spCurrency"><option value="DA">DA</option><option value="USD">$</option></select>
+          </div>
+          <span class="hint" id="spMin"></span>
+        </div>
+      </div>
+      <div class="sp-result" aria-live="polite">
+        <span class="sp-k" data-i18n="spViews"></span>
+        <b class="sp-views" id="spViews" dir="ltr"></b>
+        <div class="sp-line"><span data-i18n="spPrice"></span><b id="spPriceOut"></b></div>
+        <div class="sp-line"><span data-i18n="spUsd"></span><b id="spUsdOut" dir="ltr"></b></div>
+        <a class="v-btn sp-wa" id="spWa" target="_blank" rel="noopener" data-i18n="spOrder"></a>
+        <p class="sp-note" data-i18n="spNote"></p>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="v-sect" id="vCars" hidden aria-labelledby="vCarTitle">
   <h2 id="vCarTitle" data-i18n="vCarTitle"></h2>
   <p data-i18n="vCarLead"></p>
@@ -228,6 +265,7 @@
   }
   setLogo("Studio");
   function goTo(id) {
+    if (id === "sponsor") return document.getElementById("vSponsor").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     if ([...document.getElementById("tabs").children].some((b) => b.dataset.id === id)) selectTab(id);
     // Le studio : on va droit au calendrier ; les autres services : en haut de « Réserver ».
     const target = id === "studio" && !document.getElementById("shop").hidden ? document.querySelector('section[data-tab="studio"]') : document.getElementById("reserver");
@@ -278,15 +316,15 @@
   // ---------- Parcours guidé, garanties, FAQ, barre mobile ----------
   // Les messages WhatsApp envoyés au studio restent en français, quelle que soit la langue du site.
   const PROFILES = [["shop", "E-commerçant"], ["brand", "Marque ou créateur"], ["perso", "Particulier"], ["pro", "Photographe / vidéaste"]];
-  const NEEDS = [["product", "Photos de produits"], ["video", "Vidéos (reels, pub)"], ["editing", "Montage de vidéos"], ["studio", "Studio pour tourner moi-même"], ["ad", "Pub complète"]];
+  const NEEDS = [["product", "Photos de produits"], ["video", "Vidéos (reels, pub)"], ["editing", "Montage de vidéos"], ["studio", "Studio pour tourner moi-même"], ["ad", "Pub complète"], ["sponsor", "Sponsoring (pub Meta)"]];
   const WHEN = [["week", "Cette semaine"], ["month", "Ce mois-ci"], ["info", "Je me renseigne"]];
-  const ADVISED = { shop: "product", brand: "video", perso: "studio", pro: "studio" }; // besoin conseillé selon le profil
+  const ADVISED = { shop: "product", brand: "sponsor", perso: "studio", pro: "studio" }; // besoin conseillé selon le profil
   const frOf = (list, id) => (list.find((x) => x[0] === id) || [, id])[1];
   const waHref = (text) => { try { return contact.whatsapp ? whatsappLink(contact.whatsapp, text) : ""; } catch { return ""; } };
 
   function buildQuiz(enabled) {
     const box = document.getElementById("vQuiz");
-    const needs = NEEDS.filter(([id]) => enabled.includes(id));
+    const needs = NEEDS.filter(([id]) => id === "sponsor" || enabled.includes(id));
     document.getElementById("vFind").hidden = needs.length < 2;
     const ans = {};
     const arrow = document.dir === "rtl" ? "←" : "→";
@@ -306,7 +344,7 @@
       ...WHEN.map(([id]) => choice(t("w_" + id), "", () => { ans.when = id; result(); }))), back(step2));
     const result = () => {
       track("QuizTermine", { profil: ans.profile, besoin: ans.need, delai: ans.when }, true);
-      const go = el("button", { type: "button", className: "v-btn", textContent: t("rGo") + " " + arrow });
+      const go = el("button", { type: "button", className: "v-btn", textContent: t(ans.need === "sponsor" ? "rGoSp" : "rGo") + " " + arrow });
       go.onclick = () => { track("FindLocation", { content_name: ans.need }); goTo(ans.need); };
       const text = `Bonjour, je viens du site du studio.\nProfil : ${frOf(PROFILES, ans.profile)}\nBesoin : ${frOf(NEEDS, ans.need)}\nPour : ${frOf(WHEN, ans.when).toLowerCase()}\nPouvez-vous m'envoyer les détails et les prix ?`;
       const href = waHref(text);
@@ -344,6 +382,69 @@
     document.getElementById("mBook").onclick = () => goTo(null);
     document.getElementById("dWaLink").addEventListener("click", () => track("Contact", { content_name: "demande" }));
     document.body.classList.add("has-mbar");
+  }
+
+  // ---------- Offres sponsoring ----------
+  async function buildSponsor() {
+    const S = await import("./lib/sponsor.js");
+    const rate = Number.isInteger(contact.usdRate) && contact.usdRate > 0 ? contact.usdRate : S.DEFAULT_USD_RATE;
+    const st = { plan: "test", days: 7, budget: S.minBudget("test", 7) };
+    const usd = (da) => (da / rate).toLocaleString(lang === "en" ? "en-US" : "fr-FR", { maximumFractionDigits: 2 });
+    const dayWord = (n) => t(n > 1 ? "spDaysN" : "spDay1", { n });
+    $("spPresets").replaceChildren(...S.DAYS.presets.map((d) => {
+      const b = el("button", { type: "button", textContent: dayWord(d) });
+      b.dataset.days = String(d);
+      b.onclick = () => setDays(d);
+      return b;
+    }));
+    let simulated = false;
+    const render = (fromAmount = false) => {
+      for (const b of $("spModes").children) b.setAttribute("aria-checked", String(b.dataset.plan === st.plan));
+      for (const b of $("spPresets").children) b.classList.toggle("on", Number(b.dataset.days) === st.days);
+      const min = S.minBudget(st.plan, st.days);
+      $("spDays").value = String(st.days);
+      $("spDaysOut").textContent = dayWord(st.days);
+      const r = $("spBudget");
+      r.min = String(min); r.max = String(Math.max(st.days * 15000, st.budget)); r.value = String(st.budget);
+      if (!fromAmount) $("spAmount").value = $("spCur").value === "USD" ? String(Math.round((st.budget / rate) * 100) / 100) : String(st.budget);
+      $("spMin").textContent = t("spMinHint", { p: money(min), d: money(S.PLANS[st.plan].minDaily) });
+      $("spPerDay").textContent = t("spPerDay", { p: money(Math.round(st.budget / st.days)) });
+      const v = S.estimateViews(st.plan, st.budget);
+      $("spViews").textContent = `${S.shortViews(v.min)} – ${S.shortViews(v.max)}`;
+      $("spPriceOut").textContent = money(st.budget);
+      $("spUsdOut").textContent = `≈ ${usd(st.budget)} $`;
+      const text = `Bonjour, je veux une offre sponsoring.\nObjectif : ${st.plan === "test" ? "Test" : "Vente"}\nDurée : ${st.days} jours\nBudget : ${st.budget.toLocaleString("fr-FR").replace(/[\s  ]/g, " ")} DA (≈ ${(st.budget / rate).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} $)\nVues estimées : ${S.shortViews(v.min)} – ${S.shortViews(v.max)}\nPouvez-vous me confirmer ?`;
+      const href = waHref(text);
+      $("spWa").hidden = !href;
+      if (href) $("spWa").href = href;
+      if (simulated === "pending") { simulated = true; track("SimulationSponsoring", { objectif: st.plan, jours: st.days, value: st.budget, currency: "DZD" }, true); }
+    };
+    const touched = () => { if (!simulated) simulated = "pending"; };
+    // Changer la durée garde le même budget par jour.
+    const setDays = (d) => {
+      const perDay = st.budget / st.days;
+      st.days = Math.min(S.DAYS.max, Math.max(S.DAYS.min, d));
+      st.budget = S.clampBudget(st.plan, st.days, Math.round((perDay * st.days) / 500) * 500);
+      touched(); render();
+    };
+    for (const b of $("spModes").children) b.onclick = () => {
+      if (st.plan === b.dataset.plan) return;
+      st.plan = b.dataset.plan;
+      st.budget = S.minBudget(st.plan, st.days); // on repart du prix de l'affiche pour cette durée
+      touched(); render();
+    };
+    $("spDays").oninput = () => setDays(Number($("spDays").value));
+    $("spBudget").oninput = () => { st.budget = S.clampBudget(st.plan, st.days, Number($("spBudget").value)); touched(); render(); };
+    const typed = () => { const n = Number(String($("spAmount").value).replace(",", ".")); return $("spCur").value === "USD" ? n * rate : n; };
+    $("spAmount").oninput = () => {
+      const da = typed();
+      if (!(da >= S.minBudget(st.plan, st.days))) return; // trop bas : on attend la fin de la saisie
+      st.budget = S.clampBudget(st.plan, st.days, da); touched(); render(true);
+    };
+    $("spAmount").onchange = () => { st.budget = S.clampBudget(st.plan, st.days, typed() || 0); touched(); render(); };
+    $("spCur").onchange = () => render();
+    $("spWa").onclick = () => track("Contact", { content_name: "sponsoring", value: st.budget, currency: "DZD" });
+    render();
   }
 
   // ---------- Contenu choisi par l'équipe : textes, photos, catalogues ----------
@@ -847,6 +948,7 @@
     selectTab(enabled[0]);
     buildVitrine(enabled);
     buildQuiz(enabled); buildTrust(); buildBar();
+    buildSponsor().catch(() => ($("vSponsor").hidden = true));
     loadPixel(contact.metaPixel);
     $("loading").hidden = true; $("shop").hidden = false;
     renderCart();
