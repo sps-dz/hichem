@@ -132,3 +132,49 @@ body.plateau main { padding-bottom: 110px; }
   .v-card .pic img { transition: none; }
 }
 .plateau .modes button[aria-checked="true"] { color: var(--onlight); }
+
+/* ---------- Parcours guidé (3 questions) ---------- */
+.quiz { border: 1px solid #2c2520; border-radius: 18px; background: radial-gradient(120% 90% at 85% 0%, rgba(255,174,77,.12), transparent 60%), #15110e; padding: clamp(18px, 3vw, 30px); display: grid; gap: 14px; }
+#vQuiz h3 { margin: 0; font: 900 clamp(24px, 3.4vw, 34px)/1.05 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+.quiz .qstep { margin: 0; color: var(--tung); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.qopt { position: relative; overflow: hidden; display: grid; gap: 4px; align-content: start; min-height: 76px; padding: 14px 16px; border-radius: 14px; border: 1px solid #3a3029; background: #1d1814; color: var(--ink); text-align: start; font: inherit; cursor: pointer; transition: border-color .2s, transform .2s; }
+.qopt::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle 160px at var(--ox, 50%) var(--oy, -40%), rgba(255,174,77,.2), transparent 70%); pointer-events: none; }
+.qopt:hover, .qopt:focus-visible { border-color: var(--tung); transform: translateY(-2px); }
+.qopt b { font-size: 16px; }
+.qopt span { color: var(--mute); font-size: 13.5px; }
+.qopt.hot { border-color: var(--tung); }
+.qopt.hot span { color: var(--tung); font-weight: 700; }
+.qback { justify-self: start; border: 0; background: none; color: var(--mute); padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+#vQuiz .qres { color: var(--tung); }
+.quiz .qwhy { margin: -6px 0 0; color: var(--mute); }
+.quiz p { margin: 0; max-width: 62ch; }
+.quiz .v-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.v-btn.wa { border-color: var(--wa); }
+
+/* ---------- Garanties ---------- */
+.gar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.garitem { border: 1px solid #2c2520; border-radius: 14px; background: #15110e; padding: 18px; display: grid; gap: 6px; align-content: start; }
+.garitem .garnum { font: 900 28px/1 var(--display); color: var(--tung); }
+.garitem b { font-size: 17px; }
+.garitem p { margin: 0; color: var(--mute); font-size: 14.5px; }
+
+/* ---------- FAQ ---------- */
+.faq { display: grid; gap: 8px; max-width: 820px; }
+.faq details { border: 1px solid #2c2520; border-radius: 12px; background: #15110e; }
+.faq summary { cursor: pointer; padding: 14px 16px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--tung); font-size: 20px; line-height: 1; }
+.faq details[open] summary::after { content: "−"; }
+.faq details p { margin: 0; padding: 0 16px 16px; color: var(--mute); }
+
+/* ---------- Barre fixe mobile : WhatsApp + Réserver ---------- */
+.m-bar { display: none; }
+@media (max-width: 760px) {
+  .m-bar { position: fixed; inset: auto 0 0; z-index: 60; display: flex; gap: 8px; padding: 10px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); background: rgba(17,14,12,.92); backdrop-filter: blur(10px); border-top: 1px solid #2c2520; }
+  .m-bar > * { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font: 800 15px/1 inherit; font-family: inherit; text-decoration: none; }
+  .m-bar .m-wa { background: var(--wa); color: #fff; }
+  .m-bar .m-book { background: var(--tung); color: var(--onlight); border: 0; }
+  body.has-mbar { padding-bottom: 76px; }
+  body.has-mbar .v-fab { display: none; }
+}

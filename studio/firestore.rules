@@ -78,8 +78,9 @@ service cloud.firestore {
     match /publicSettings/contact {
       allow read: if true;
       allow write: if isAdmin() && audited()
-        && request.resource.data.keys().hasOnly(['studioName', 'whatsapp', 'baridimob', 'ccp', 'depositNote', 'holdHours', 'siteUrl', 'auditId', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['studioName', 'whatsapp', 'baridimob', 'ccp', 'depositNote', 'holdHours', 'siteUrl', 'metaPixel', 'auditId', 'updatedAt'])
         && (!('whatsapp' in request.resource.data) || request.resource.data.whatsapp == '' || request.resource.data.whatsapp.matches('^213[0-9]{8,9}$'))
+        && (!('metaPixel' in request.resource.data) || request.resource.data.metaPixel.matches('^([0-9]{5,20})?$'))
         && request.resource.data.holdHours is int
         && request.resource.data.holdHours >= 1 && request.resource.data.holdHours <= 72
         && request.resource.data.updatedAt == request.time;

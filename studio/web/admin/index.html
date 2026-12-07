@@ -132,6 +132,7 @@
       <label>BaridiMob (RIP)<input id="kBaridi" maxlength="80"></label>
       <label>CCP<input id="kCcp" maxlength="80"></label>
       <label>Consigne de paiement<input id="kNote" maxlength="300" placeholder="Envoyez la capture du versement sur WhatsApp."></label>
+      <label>Identifiant du Meta Pixel (facultatif)<input id="kPixel" inputmode="numeric" maxlength="20" placeholder="ex. 123456789012345"><span class="mute small">Dans le Gestionnaire d'événements Meta. Sert à mesurer les visites, les demandes et à recibler les visiteurs en publicité. Vide = aucun suivi.</span></label>
     </div>
     <button class="primary" id="saveContact" style="margin-top:12px">Enregistrer</button>
 
@@ -620,13 +621,16 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     const k = s.exists() ? s.data() : {};
     $("kName").value = k.studioName || ""; $("kWhatsapp").value = k.whatsapp ? "0" + k.whatsapp.slice(3) : "";
     $("kHold").value = k.holdHours || 24; $("kBaridi").value = k.baridimob || ""; $("kCcp").value = k.ccp || ""; $("kNote").value = k.depositNote || "";
+    $("kPixel").value = k.metaPixel || "";
   }
   $("saveContact").onclick = (e) => busy(e.target, async () => {
     const raw = $("kWhatsapp").value.trim();
     const whatsapp = raw ? normalizeDzPhone(raw).e164.slice(1) : "";
     const holdHours = Math.round(Number($("kHold").value));
     if (!(holdHours >= 1 && holdHours <= 72)) throw new Error("Délai de l'acompte : entre 1 et 72 heures.");
-    const data = { studioName: $("kName").value.trim().slice(0, 80), whatsapp, holdHours, baridimob: $("kBaridi").value.trim().slice(0, 80), ccp: $("kCcp").value.trim().slice(0, 80), depositNote: $("kNote").value.trim().slice(0, 300) };
+    const metaPixel = $("kPixel").value.replace(/\s/g, "");
+    if (metaPixel && !/^\d{5,20}$/.test(metaPixel)) throw new Error("Identifiant du Meta Pixel : seulement des chiffres (5 à 20).");
+    const data = { metaPixel, studioName: $("kName").value.trim().slice(0, 80), whatsapp, holdHours, baridimob: $("kBaridi").value.trim().slice(0, 80), ccp: $("kCcp").value.trim().slice(0, 80), depositNote: $("kNote").value.trim().slice(0, 300) };
     const w = writeBatch(db);
     const auditId = audit(w, "settings.contact", "publicSettings", "contact", null, data);
     w.set(doc(db, "publicSettings", "contact"), { ...data, updatedAt: serverTimestamp(), auditId });

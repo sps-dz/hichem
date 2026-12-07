@@ -322,6 +322,9 @@ test("coordonnées : numéro WhatsApp au format 213…, délai d'acompte borné"
   await assertSucceeds(save({ whatsapp: "213555123456", holdHours: 24 }));
   await assertFails(save({ whatsapp: "+213555123456", holdHours: 24 }));
   await assertFails(save({ whatsapp: "213555123456", holdHours: 200 }));
+  await assertSucceeds(save({ whatsapp: "213555123456", holdHours: 24, metaPixel: "123456789012345" }));
+  await assertSucceeds(save({ whatsapp: "213555123456", holdHours: 24, metaPixel: "" }));
+  await assertFails(save({ whatsapp: "213555123456", holdHours: 24, metaPixel: "<script>" }));
 });
 
 test("acompte reçu : l'employé confirme (référence, tranches réservées, encaissement, suivi, journal)", async () => {

@@ -36,6 +36,12 @@ export const TEXTS = [
   ["vFabSub", "Bouton flottant — petite ligne"],
   ["vBookTitle", "Titre « Réserver »"],
   ["intro", "Phrase d'introduction de la réservation"],
+  ["vFindTitle", "Questionnaire — titre"],
+  ["vFindLead", "Questionnaire — phrase sous le titre"],
+  ["vGarTitle", "Garanties — titre"],
+  ...[1, 2, 3, 4].flatMap((i) => [[`g${i}t`, `Garantie ${i} — titre`], [`g${i}d`, `Garantie ${i} — texte`]]),
+  ["vFaqTitle", "Questions fréquentes — titre"],
+  ...[1, 2, 3, 4, 5, 6].flatMap((i) => [[`f${i}q`, `Question ${i}${i > 4 ? " (vide = masquée)" : ""}`], [`f${i}a`, `Réponse ${i}`]]),
 ];
 
 export const MAX_CAROUSELS = 30;

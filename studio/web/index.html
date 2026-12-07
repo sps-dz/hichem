@@ -23,10 +23,16 @@
     <div class="v-meter" dir="ltr" aria-hidden="true"><span><b>3200 K</b></span><span><b>f/2.8</b></span><span><b>1/160 s</b></span><span><b>ISO 200</b></span></div>
     <h1 class="v-title" id="vTitle"></h1>
     <p class="v-lead" data-i18n="vLead"></p>
-    <div class="v-row"><button type="button" class="v-btn" data-go="product" data-i18n="vCta"></button><a class="v-btn ghost" href="#vServices" data-i18n="vCta2"></a></div>
+    <div class="v-row"><button type="button" class="v-btn" data-go="product" data-i18n="vCta"></button><a class="v-btn ghost" href="#vFind" data-i18n="vCta2"></a></div>
   </div>
 </section>
 <div class="v-marquee" aria-hidden="true"><div id="vMarquee"></div></div>
+<!-- Parcours guidé : profil, besoin, délai → service conseillé -->
+<section class="v-sect" id="vFind" hidden aria-labelledby="vFindTitle">
+  <h2 id="vFindTitle" data-i18n="vFindTitle"></h2>
+  <p data-i18n="vFindLead"></p>
+  <div class="quiz" id="vQuiz" aria-live="polite"></div>
+</section>
 <section class="v-sect" id="vServices" aria-labelledby="vSvcTitle">
   <h2 id="vSvcTitle" data-i18n="vSvcTitle"></h2>
   <p data-i18n="vSvcLead"></p>
@@ -37,6 +43,18 @@
   <p data-i18n="vCarLead"></p>
   <div class="v-cars" id="vCarList"></div>
 </section>
+<section class="v-sect" id="vGar" aria-labelledby="vGarTitle">
+  <h2 id="vGarTitle" data-i18n="vGarTitle"></h2>
+  <div class="gar" id="vGarList"></div>
+</section>
+<section class="v-sect" id="vFaq" aria-labelledby="vFaqTitle">
+  <h2 id="vFaqTitle" data-i18n="vFaqTitle"></h2>
+  <div class="faq" id="vFaqList"></div>
+</section>
+<nav class="m-bar" id="mBar" aria-label="Contact">
+  <a class="m-wa" id="mWa" target="_blank" rel="noopener" hidden><span data-i18n="barWa"></span></a>
+  <button type="button" class="m-book" id="mBook" data-i18n="barBook"></button>
+</nav>
 <button type="button" class="v-fab" id="vFab" data-go="studio"><span class="bulb" aria-hidden="true"></span><span><span data-i18n="vFab"></span><small data-i18n="vFabSub"></small></span></button>
 <main id="reserver">
   <h2 class="v-booktitle" data-i18n="vBookTitle"></h2>
@@ -242,6 +260,92 @@
     document.querySelector('.v-btn[data-go="product"]').hidden = !enabled.includes("product");
   }
 
+  // ---------- Meta Pixel (publicité) ----------
+  // Chargé seulement si l'équipe a saisi l'identifiant du pixel dans les coordonnées.
+  function loadPixel(id) {
+    if (!/^\d{5,20}$/.test(String(id || "")) || window.fbq) return;
+    /* eslint-disable */
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+    /* eslint-enable */
+    window.fbq("init", String(id));
+    window.fbq("track", "PageView");
+  }
+  /** Événement pour la pub : sans pixel configuré, ne fait rien. */
+  function track(event, params, custom = false) {
+    try { if (window.fbq) window.fbq(custom ? "trackCustom" : "track", event, params || {}); } catch { /* jamais bloquant */ }
+  }
+
+  // ---------- Parcours guidé, garanties, FAQ, barre mobile ----------
+  // Les messages WhatsApp envoyés au studio restent en français, quelle que soit la langue du site.
+  const PROFILES = [["shop", "E-commerçant"], ["brand", "Marque ou créateur"], ["perso", "Particulier"], ["pro", "Photographe / vidéaste"]];
+  const NEEDS = [["product", "Photos de produits"], ["video", "Vidéos (reels, pub)"], ["editing", "Montage de vidéos"], ["studio", "Studio pour tourner moi-même"], ["ad", "Pub complète"]];
+  const WHEN = [["week", "Cette semaine"], ["month", "Ce mois-ci"], ["info", "Je me renseigne"]];
+  const ADVISED = { shop: "product", brand: "video", perso: "studio", pro: "studio" }; // besoin conseillé selon le profil
+  const frOf = (list, id) => (list.find((x) => x[0] === id) || [, id])[1];
+  const waHref = (text) => { try { return contact.whatsapp ? whatsappLink(contact.whatsapp, text) : ""; } catch { return ""; } };
+
+  function buildQuiz(enabled) {
+    const box = document.getElementById("vQuiz");
+    const needs = NEEDS.filter(([id]) => enabled.includes(id));
+    document.getElementById("vFind").hidden = needs.length < 2;
+    const ans = {};
+    const arrow = document.dir === "rtl" ? "←" : "→";
+    const head = (n, q) => [el("p", { className: "qstep", textContent: t("qStep", { n }) }), el("h3", { textContent: t(q) })];
+    const choice = (label, sub, onPick, extra = "") => {
+      const b = el("button", { type: "button", className: "qopt" + extra }, el("b", { textContent: label }), ...(sub ? [el("span", { textContent: sub })] : []));
+      b.onclick = onPick;
+      V.glow(b);
+      return b;
+    };
+    const back = (to) => el("button", { type: "button", className: "qback", textContent: t("qBack"), onclick: to });
+    const step1 = () => box.replaceChildren(...head(1, "q1"), el("div", { className: "qgrid" },
+      ...PROFILES.map(([id]) => choice(t("p_" + id), t("p_" + id + "D"), () => { ans.profile = id; step2(); }))));
+    const step2 = () => box.replaceChildren(...head(2, "q2"), el("div", { className: "qgrid" },
+      ...needs.map(([id]) => choice(t("n_" + id), ADVISED[ans.profile] === id ? t("recommended") : "", () => { ans.need = id; step3(); }, ADVISED[ans.profile] === id ? " hot" : ""))), back(step1));
+    const step3 = () => box.replaceChildren(...head(3, "q3"), el("div", { className: "qgrid three" },
+      ...WHEN.map(([id]) => choice(t("w_" + id), "", () => { ans.when = id; result(); }))), back(step2));
+    const result = () => {
+      track("QuizTermine", { profil: ans.profile, besoin: ans.need, delai: ans.when }, true);
+      const go = el("button", { type: "button", className: "v-btn", textContent: t("rGo") + " " + arrow });
+      go.onclick = () => { track("FindLocation", { content_name: ans.need }); goTo(ans.need); };
+      const text = `Bonjour, je viens du site du studio.\nProfil : ${frOf(PROFILES, ans.profile)}\nBesoin : ${frOf(NEEDS, ans.need)}\nPour : ${frOf(WHEN, ans.when).toLowerCase()}\nPouvez-vous m'envoyer les détails et les prix ?`;
+      const href = waHref(text);
+      const wa = href ? [el("a", { className: "v-btn ghost wa", href, target: "_blank", rel: "noopener", textContent: t("rWa"), onclick: () => track("Contact", { content_name: "quiz" }) })] : [];
+      box.replaceChildren(
+        el("p", { className: "qstep", textContent: t("rKicker") }),
+        el("h3", { className: "qres", textContent: t("tab_" + ans.need) }),
+        el("p", { className: "qwhy", textContent: t("tabd_" + ans.need) }),
+        el("p", { textContent: t("r_" + ans.when) }),
+        el("div", { className: "v-row" }, go, ...wa),
+        el("button", { type: "button", className: "qback", textContent: t("qRestart"), onclick: step1 }));
+    };
+    step1();
+  }
+
+  function buildTrust() {
+    const gar = [1, 2, 3, 4].filter((i) => t(`g${i}t`).trim());
+    document.getElementById("vGarList").replaceChildren(...gar.map((i) =>
+      el("div", { className: "garitem" }, el("span", { className: "garnum", textContent: "0" + i }), el("b", { textContent: t(`g${i}t`) }), el("p", { textContent: t(`g${i}d`) }))));
+    document.getElementById("vGar").hidden = !gar.length;
+    const faq = [1, 2, 3, 4, 5, 6].filter((i) => t(`f${i}q`).trim() && t(`f${i}a`).trim());
+    document.getElementById("vFaqList").replaceChildren(...faq.map((i) => {
+      const d = el("details", {}, el("summary", { textContent: t(`f${i}q`) }), el("p", { textContent: t(`f${i}a`) }));
+      d.ontoggle = () => { if (d.open) track("FAQ", { question: i }, true); };
+      return d;
+    }));
+    document.getElementById("vFaq").hidden = !faq.length;
+  }
+
+  function buildBar() {
+    const href = waHref("Bonjour, je viens du site du studio et j'ai une question.");
+    const wa = document.getElementById("mWa");
+    wa.hidden = !href;
+    if (href) { wa.href = href; wa.onclick = () => track("Contact", { content_name: "barre" }); }
+    document.getElementById("mBook").onclick = () => goTo(null);
+    document.getElementById("dWaLink").addEventListener("click", () => track("Contact", { content_name: "demande" }));
+    document.body.classList.add("has-mbar");
+  }
+
   // ---------- Contenu choisi par l'équipe : textes, photos, catalogues ----------
   const SC = await import("./lib/sitecontent.js");
   async function applySite(site, media) {
@@ -309,6 +413,7 @@
 
   const TABS = ["product", "editing", "video", "ad", "studio"]; // ordre d'affichage
   function selectTab(id) {
+    track("ViewContent", { content_name: id, content_category: "service" });
     for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.id === id));
     document.querySelectorAll("section[data-tab]").forEach((s) => (s.hidden = s.dataset.tab !== id));
   }
@@ -611,6 +716,7 @@
     if (!r.ok) return show(r.error, true);
     try { priceCart(catalog, [...cart, line], Date.now()); } catch (e) { return show(errText(e), true); }
     cart.push(line); saveCart(); show(""); renderCart();
+    track("AddToCart", { content_name: line.service, value: r.p.price ?? 0, currency: "DZD" });
     $("cartBox").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -689,6 +795,7 @@
       return;
     }
     cart = []; saveCart(); show("");
+    track("Lead", { value: pricing.total ?? 0, currency: "DZD", content_name: pricing.lines.map((l) => l.service).join(",") });
     showDone({ orderId, trackingToken, name, pricing });
   };
 
@@ -739,6 +846,8 @@
     initStudio(); initOthers();
     selectTab(enabled[0]);
     buildVitrine(enabled);
+    buildQuiz(enabled); buildTrust(); buildBar();
+    loadPixel(contact.metaPixel);
     $("loading").hidden = true; $("shop").hidden = false;
     renderCart();
   } catch (e) {
