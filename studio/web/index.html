@@ -285,7 +285,7 @@
           el("span", { className: "go", textContent: t("ng_" + id) + arrow })));
       b.dataset.need = id;
       b.onclick = () => {
-        track("FindLocation", { content_name: id });
+        track("ChoixBesoin", { besoin: id }, true);
         try { history.replaceState(null, "", "?besoin=" + id + location.hash); } catch { /* sans importance */ }
         goTo(id);
       };
@@ -296,20 +296,10 @@
     document.getElementById("besoin").hidden = !needs.length;
   }
 
-  // ---------- Meta Pixel (publicité) ----------
-  // Chargé seulement si l'équipe a saisi l'identifiant du pixel dans les coordonnées.
-  function loadPixel(id) {
-    if (!/^\d{5,20}$/.test(String(id || "")) || window.fbq) return;
-    /* eslint-disable */
-    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
-    /* eslint-enable */
-    window.fbq("init", String(id));
-    window.fbq("track", "PageView");
-  }
-  /** Événement pour la pub : sans pixel configuré, ne fait rien. */
-  function track(event, params, custom = false) {
-    try { if (window.fbq) window.fbq(custom ? "trackCustom" : "track", event, params || {}); } catch { /* jamais bloquant */ }
-  }
+  // ---------- Meta Pixel (publicité) : voir lib/pixel.js pour l'entonnoir suivi ----------
+  const PX = await import("./lib/pixel.js");
+  const loadPixel = PX.loadPixel;
+  const track = (event, params, custom = false, eventID) => PX.track(event, params, { custom, eventID });
 
   // ---------- Garanties, FAQ, boutons WhatsApp ----------
   // Les messages WhatsApp envoyés au studio restent en français, quelle que soit la langue du site.
@@ -471,8 +461,9 @@
   function saveCart() { try { localStorage.setItem("studio-cart", JSON.stringify(cart)); } catch { /* navigation privée */ } }
 
   const TABS = ["product", "editing", "video", "ad", "studio"]; // ordre d'affichage
-  function selectTab(id) {
-    track("ViewContent", { content_name: id, content_category: "service" });
+  // `quiet` : onglet ouvert par le site lui-même (au chargement) ; pas d'événement pour la pub.
+  function selectTab(id, quiet = false) {
+    if (!quiet) track("ViewContent", { content_ids: [id], content_type: "product", content_name: t("tab_" + id), content_category: "service" });
     for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.id === id));
     document.querySelectorAll("section[data-tab]").forEach((s) => (s.hidden = s.dataset.tab !== id));
   }
@@ -775,7 +766,7 @@
     if (!r.ok) return show(r.error, true);
     try { priceCart(catalog, [...cart, line], Date.now()); } catch (e) { return show(errText(e), true); }
     cart.push(line); saveCart(); show(""); renderCart();
-    track("AddToCart", { content_name: line.service, value: r.p.price ?? 0, currency: "DZD" });
+    track("AddToCart", { content_ids: [line.service], content_type: "product", content_name: t("tab_" + line.service), value: r.p.price ?? 0, currency: "DZD" });
     $("cartBox").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -817,6 +808,15 @@
     return out;
   }
 
+  // Le client commence à remplir ses coordonnées : une fois par visite.
+  let checkoutSent = false;
+  for (const id of ["cName", "cPhone"]) $(id).addEventListener("focus", () => {
+    const p = cartPricing();
+    if (checkoutSent || !p || p.error) return;
+    checkoutSent = true;
+    track("InitiateCheckout", { content_ids: p.lines.map((l) => l.service), content_type: "product", num_items: p.lines.length, value: p.total ?? p.subtotal ?? 0, currency: "DZD" });
+  });
+
   // ---------- Envoi ----------
   $("send").onclick = async () => {
     const btn = $("send");
@@ -845,7 +845,7 @@
       busySlots.clear();
       if (e.code === "permission-denied" && built.slotKeys.length) {
         show(t("slotTaken"), true);
-        cart = cart.filter((l) => l.service !== "studio"); saveCart(); renderCart(); selectTab("studio"); refreshStarts();
+        cart = cart.filter((l) => l.service !== "studio"); saveCart(); renderCart(); selectTab("studio", true); refreshStarts();
       } else if (e.code === "permission-denied") {
         show(t("ratesChanged"), true);
       } else {
@@ -854,7 +854,11 @@
       return;
     }
     cart = []; saveCart(); show("");
-    track("Lead", { value: pricing.total ?? 0, currency: "DZD", content_name: pricing.lines.map((l) => l.service).join(",") });
+    // Demande de réservation envoyée : c'est l'événement à choisir dans la campagne (« Schedule »).
+    // Lead est envoyé en même temps pour les campagnes « Prospects ». Même identifiant = pas de doublon.
+    const conv = { content_ids: pricing.lines.map((l) => l.service), content_type: "product", num_items: pricing.lines.length, value: pricing.total ?? pricing.subtotal ?? 0, currency: "DZD" };
+    track("Schedule", conv, false, "res-" + shortCode(orderId));
+    track("Lead", conv, false, "lead-" + shortCode(orderId));
     showDone({ orderId, trackingToken, name, pricing });
   };
 
@@ -902,7 +906,7 @@
     cart = cart.filter((l) => linePrice(l).ok);
     saveCart();
     initStudio(); initOthers();
-    selectTab(enabled[0]);
+    selectTab(enabled[0], true);
     buildTrust(); buildBar();
     await buildSponsor().catch(() => ($("vSponsor").hidden = true));
     buildVitrine(enabled);

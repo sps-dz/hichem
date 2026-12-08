@@ -40,7 +40,7 @@
 <script type="module">
   import { t, tr, money, ltr, applyPage } from "./lib/i18n.js";
   applyPage(document.getElementById("langs"));
-  document.title = "Studio — " + t("trackTitle");
+  document.title = "Hichem Sponsor — " + t("trackTitle");
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -55,6 +55,13 @@
     if (!snap.exists()) throw new Error(t("notFound"));
     const d = snap.data();
     const contact = contactSnap.exists() ? contactSnap.data() : {};
+    // Pixel : la réservation confirmée par l'équipe compte comme un achat (une seule fois par demande).
+    import("./lib/pixel.js").then((PX) => {
+      if (!PX.loadPixel(contact.metaPixel)) return;
+      if ((d.status === "confirmed" || d.status === "done") && PX.once("buy-" + d.code)) {
+        PX.track("Purchase", { value: d.total ?? d.deposit ?? 0, currency: "DZD", content_ids: (d.lines || []).map((l) => l.service).filter(Boolean), content_type: "product", num_items: (d.lines || []).length }, { eventID: "buy-" + d.code });
+      }
+    }).catch(() => {});
     $("code").textContent = d.code;
     $("ref").textContent = d.ref ? ` · ${d.ref}` : "";
     $("status").textContent = t("s_" + d.status) === "s_" + d.status ? d.status : t("s_" + d.status);
