@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<title>Hichem Sponsor — Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Manrope:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="lib/studio.css">
+<link rel="stylesheet" href="lib/plateau.css">
+</head>
+<body class="client plateau guide">
+<header class="v-nav" id="vNav">
+  <a class="v-logo" href="./" aria-label="Hichem Sponsor"><img src="img/logo-hs.png" alt="" width="223" height="157"><span><b>Hichem <i>Sponsor</i></b><small>Marketing digital</small></span></a>
+  <nav class="v-menu" aria-label="Menu">
+    <a href="./#besoin" data-i18n="navNeeds"></a><a href="./#vSponsor" data-i18n="navSp"></a><a href="./#reserver" data-i18n="navBook"></a><button type="button" class="pay-open" data-i18n="navPay"></button>
+  </nav>
+  <div class="v-navend">
+    <a class="v-btn wa sm" id="navWa" target="_blank" rel="noopener" hidden data-i18n="barWa"></a>
+    <div class="langs" id="langs" role="group" aria-label="Langue / اللغة / Language"></div>
+  </div>
+</header>
+
+<section class="g-hero">
+  <p class="v-kicker" data-i18n="navGuide"></p>
+  <h1 id="gTitle"></h1>
+  <p class="v-lead" id="gLead"></p>
+  <div class="v-row"><a class="v-btn" href="./#reserver" id="gBook"></a><a class="v-btn wa" id="gWa" target="_blank" rel="noopener" hidden></a></div>
+  <nav class="g-toc" aria-labelledby="gTocTitle"><b id="gTocTitle"></b><div id="gToc"></div></nav>
+</section>
+
+<main class="g-main">
+  <p class="g-menus" id="gMenus"></p>
+  <div id="gSections"></div>
+  <section class="g-faq" id="faq" aria-labelledby="gFaqTitle">
+    <h2 id="gFaqTitle"></h2>
+    <div class="faq" id="gFaq"></div>
+  </section>
+  <aside class="g-cta">
+    <p id="gBlocked"></p>
+    <div class="v-row"><a class="v-btn wa" id="gWa2" target="_blank" rel="noopener" hidden></a><a class="v-btn ghost" href="./#reserver" id="gBook2"></a></div>
+  </aside>
+</main>
+
+<footer class="v-foot"><b class="v-footlogo"><img src="img/logo-hs.png" alt="" width="223" height="157">Hichem <i>Sponsor</i></b><span class="v-footlinks"><a href="./#reserver" data-i18n="navBook"></a><button type="button" class="pay-open" data-i18n="navPay"></button><a href="suivi.html" data-i18n="openTrack"></a></span></footer>
+
+<nav class="m-bar show" id="mBar" aria-label="Contact">
+  <a class="m-wa" id="mWa" target="_blank" rel="noopener" hidden><span data-i18n="barWa"></span></a>
+  <a class="m-book" href="./#reserver" data-i18n="navBook"></a>
+</nav>
+
+<script type="module">
+  import { lang, t, money, applyPage } from "./lib/i18n.js";
+  import { GUIDE, GUIDE_ICONS } from "./lib/guide.js";
+  applyPage(document.getElementById("langs"));
+  const G = GUIDE[lang] || GUIDE.fr;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const ico = (name) => { const s = el("span", { className: "g-ico" }); s.innerHTML = GUIDE_ICONS[name] || ""; return s; };
+
+  document.title = "Hichem Sponsor — " + G.title;
+  $("gTitle").textContent = G.title;
+  $("gLead").textContent = G.lead;
+  $("gTocTitle").textContent = G.toc;
+  $("gMenus").textContent = G.menusNote;
+  $("gFaqTitle").textContent = G.faqTitle;
+  $("gBlocked").textContent = G.blocked;
+  for (const id of ["gBook", "gBook2"]) $(id).textContent = G.book;
+  for (const id of ["gWa", "gWa2"]) $(id).textContent = G.wa;
+  document.body.classList.add("has-mbar");
+
+  // Sommaire et étapes.
+  $("gToc").replaceChildren(...G.sections.map((s) => el("a", { href: "#" + s.id, textContent: s.title })),
+    el("a", { href: "#faq", textContent: G.faqTitle }));
+  const steps = (list) => el("ol", { className: "g-steps" }, ...list.map((x) => el("li", { textContent: x })));
+  $("gSections").replaceChildren(...G.sections.map((s, i) => el("section", { className: "g-sec", id: s.id },
+    el("div", { className: "g-head" }, ico(s.icon), el("div", {}, el("span", { className: "g-num", textContent: String(i + 1).padStart(2, "0") }), el("h2", { textContent: s.title }))),
+    ...(s.lead ? [el("p", { className: "g-lead", textContent: s.lead })] : []),
+    ...(s.steps ? [steps(s.steps)] : []),
+    ...(s.alt ? [el("details", { className: "g-alt" }, el("summary", { textContent: `${G.altLabel} : ${s.alt.title}` }), steps(s.alt.steps))] : []),
+    ...(s.tip ? [el("p", { className: "g-tip", textContent: s.tip })] : []))));
+  $("gFaq").replaceChildren(...G.faq.map(([q, a]) => el("details", {}, el("summary", { textContent: q }), el("p", { textContent: a }))));
+  // Arrivée avec un lien vers une étape (ex. guide.html#acces) : on y va une fois la page construite.
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+
+  addEventListener("scroll", () => $("vNav").classList.toggle("stuck", scrollY > 8), { passive: true });
+
+  // Coordonnées du studio : WhatsApp, moyens de paiement, pixel.
+  try {
+    const { db } = await import("./lib/firebase.js");
+    const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
+    const { whatsappLink } = await import("./lib/studio-core.js");
+    const snap = await getDoc(doc(db, "publicSettings", "contact"));
+    const contact = snap.exists() ? snap.data() : {};
+    const PX = await import("./lib/pixel.js");
+    PX.loadPixel(contact.metaPixel);
+    const waHref = (text) => { try { return contact.whatsapp ? whatsappLink(contact.whatsapp, text) : ""; } catch { return ""; } };
+    const href = waHref("Bonjour, je lis votre guide et j'ai une question.");
+    for (const id of ["navWa", "gWa", "gWa2", "mWa"]) {
+      $(id).hidden = !href;
+      if (href) { $(id).href = href; $(id).onclick = () => PX.track("Contact", { content_name: "guide" }); }
+    }
+    document.querySelectorAll(".pay-open").forEach((b) => (b.onclick = async () => {
+      const P = await import("./lib/pay.js");
+      P.openPay({ contact, t, money, waHref });
+    }));
+  } catch { /* sans connexion : le guide reste lisible */ }
+</script>
+</body>
+</html>

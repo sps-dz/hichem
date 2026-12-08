@@ -21,7 +21,7 @@
     <p id="explain" class="desc"></p>
     <p id="refundInfo" class="note" hidden></p>
     <div id="lines" class="totals"></div>
-    <div id="pay" class="note" hidden></div>
+    <div id="pay" class="note" hidden><p id="payText" style="margin:0 0 10px"></p><button type="button" class="primary big" id="payBtn" style="margin-top:0" data-i18n="payBtn"></button></div>
     <a class="button whatsapp big" id="wa" target="_blank" rel="noopener" hidden data-i18n="writeStudio"></a>
     <p class="mute small" id="when"></p>
     <div id="cancelBox" hidden>
@@ -84,8 +84,12 @@
     }
     $("lines").replaceChildren(...rows);
     if (d.status === "pending" && d.deposit) {
-      const pay = [contact.depositNote, contact.baridimob && "BaridiMob : " + contact.baridimob, contact.ccp && "CCP : " + contact.ccp].filter(Boolean);
-      if (pay.length) { $("pay").textContent = t("payDeposit", { p: money(d.deposit) }) + "\n" + pay.join("\n"); $("pay").hidden = false; }
+      $("payText").textContent = t("payDeposit", { p: money(d.deposit) });
+      $("payBtn").onclick = async () => {
+        const P = await import("./lib/pay.js");
+        P.openPay({ contact, t, money, amount: d.deposit, code: d.code, waHref: (text) => (contact.whatsapp ? whatsappLink(contact.whatsapp, text + "\nSuivi : " + location.href) : "") });
+      };
+      $("pay").hidden = false;
     }
     if (contact.whatsapp) {
       // Message au studio, en français pour l'équipe.

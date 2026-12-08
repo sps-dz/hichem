@@ -16,7 +16,7 @@
 <header class="v-nav" id="vNav">
   <a class="v-logo" href="#vHero" aria-label="Hichem Sponsor"><img src="img/logo-hs.png" alt="" width="223" height="157"><span><b>Hichem <i>Sponsor</i></b><small>Marketing digital</small></span></a>
   <nav class="v-menu" aria-label="Menu">
-    <a href="#besoin" data-i18n="navNeeds"></a><a href="#vCars" id="navWork" hidden data-i18n="navWork"></a><a href="#vSponsor" data-i18n="navSp"></a><a href="#reserver" data-i18n="navBook"></a>
+    <a href="#besoin" data-i18n="navNeeds"></a><a href="#vCars" id="navWork" hidden data-i18n="navWork"></a><a href="#vSponsor" data-i18n="navSp"></a><a href="#reserver" data-i18n="navBook"></a><button type="button" class="pay-open" data-i18n="navPay"></button><a href="guide.html" data-i18n="navGuide"></a>
   </nav>
   <div class="v-navend">
     <a class="v-btn wa sm" id="navWa" target="_blank" rel="noopener" hidden data-i18n="barWa"></a>
@@ -80,6 +80,7 @@
         <div class="sp-line"><span data-i18n="spUsd"></span><b id="spUsdOut" dir="ltr"></b></div>
         <a class="v-btn wa sp-wa" id="spWa" target="_blank" rel="noopener" data-i18n="spOrder"></a>
         <p class="sp-note" data-i18n="spNote"></p>
+        <a class="v-guidelink" href="guide.html#acces" data-i18n="spGuide"></a>
       </div>
     </div>
   </div>
@@ -90,6 +91,7 @@
 </nav>
 <main id="reserver">
   <h2 class="v-booktitle" data-i18n="vBookTitle"></h2>
+  <a class="v-guidelink" href="guide.html" data-i18n="guideLink" style="margin-top:12px"></a>
   <p class="lead" data-i18n="intro">Louez le studio à l'heure ou confiez-nous vos photos et vidéos. Le prix s'affiche tout de suite, sans engagement.</p>
   <p id="provisional" class="note" hidden data-i18n="provisional"></p>
 
@@ -224,7 +226,7 @@
       <p><b data-i18n="doneWaStep"></b></p>
       <a class="button whatsapp big" id="dWaLink" target="_blank" rel="noopener" data-i18n="doneWaBtn"></a>
     </div>
-    <div id="dPay" class="note" hidden></div>
+    <div id="dPay" class="note" hidden><p id="dPayText" style="margin:0 0 10px"></p><button type="button" class="primary big" id="dPayBtn" style="margin-top:0" data-i18n="payBtn"></button></div>
     <p class="mute small" data-i18n="doneKeep"></p>
     <div class="copyrow"><input id="dLink" readonly dir="ltr"><button id="dCopy" data-i18n="copy"></button></div>
     <div class="actions"><a class="button" id="dOpen" data-i18n="openTrack"></a><button id="dNew" data-i18n="newReq"></button></div>
@@ -240,7 +242,7 @@
   <h2 id="vFaqTitle" data-i18n="vFaqTitle"></h2>
   <div class="faq" id="vFaqList"></div>
 </section>
-<footer class="v-foot"><b class="v-footlogo"><img src="img/logo-hs.png" alt="" width="223" height="157">Hichem <i>Sponsor</i></b><a href="suivi.html" data-i18n="openTrack"></a></footer>
+<footer class="v-foot"><b class="v-footlogo"><img src="img/logo-hs.png" alt="" width="223" height="157">Hichem <i>Sponsor</i></b><span class="v-footlinks"><a href="guide.html" data-i18n="navGuide"></a><button type="button" class="pay-open" data-i18n="navPay"></button><a href="suivi.html" data-i18n="openTrack"></a></span></footer>
 
 <script type="module">
   import { lang, t, tr, money, duration, ltr, applyPage, setOverrides } from "./lib/i18n.js";
@@ -305,6 +307,13 @@
   // Les messages WhatsApp envoyés au studio restent en français, quelle que soit la langue du site.
   const waHref = (text) => { try { return contact.whatsapp ? whatsappLink(contact.whatsapp, text) : ""; } catch { return ""; } };
 
+  // Fenêtre « Payer » : moyens de paiement choisis par l'équipe (lib/pay.js).
+  async function openPayment(amount = null, code = "") {
+    const P = await import("./lib/pay.js");
+    P.openPay({ contact, t, money, amount, code, waHref, onProof: () => track("Contact", { content_name: "preuve-paiement" }) });
+    track("PaiementOuvert", { value: amount ?? 0, currency: "DZD" }, true);
+  }
+
   function buildTrust() {
     const gar = [1, 2, 3, 4].filter((i) => t(`g${i}t`).trim());
     document.getElementById("vGarList").replaceChildren(...gar.map((i) =>
@@ -328,6 +337,7 @@
     }
     $("dWaLink").addEventListener("click", () => track("Contact", { content_name: "demande" }));
     document.body.classList.add("has-mbar");
+    document.querySelectorAll(".pay-open").forEach((b) => (b.onclick = () => openPayment()));
   }
 
   // ---------- Offres sponsoring ----------
@@ -878,8 +888,11 @@
         $("dWhatsapp").hidden = false;
       } catch (e) { show(errText(e), true); }
     }
-    const pay = [contact.depositNote, contact.baridimob && "BaridiMob : " + contact.baridimob, contact.ccp && "CCP : " + contact.ccp].filter(Boolean);
-    if (pricing.deposit && pay.length) { $("dPay").textContent = t("payDeposit", { p: money(pricing.deposit) }) + "\n" + pay.join("\n"); $("dPay").hidden = false; }
+    if (pricing.deposit) {
+      $("dPayText").textContent = t("payDeposit", { p: money(pricing.deposit) });
+      $("dPayBtn").onclick = () => openPayment(pricing.deposit, shortCode(orderId));
+      $("dPay").hidden = false;
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   $("dCopy").onclick = async () => { try { await navigator.clipboard.writeText($("dLink").value); $("dCopy").textContent = t("copied"); } catch { $("dLink").select(); } };

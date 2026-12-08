@@ -129,12 +129,13 @@
       <label>Nom du studio<input id="kName" maxlength="80"></label>
       <label>WhatsApp du studio<input id="kWhatsapp" type="tel" placeholder="0555 12 34 56"></label>
       <label>Délai pour verser l'acompte (heures)<input id="kHold" type="number" min="1" max="72" value="24"></label>
-      <label>BaridiMob (RIP)<input id="kBaridi" maxlength="80"></label>
-      <label>CCP<input id="kCcp" maxlength="80"></label>
       <label>Consigne de paiement<input id="kNote" maxlength="300" placeholder="Envoyez la capture du versement sur WhatsApp."></label>
       <label>Taux du dollar pour les offres sponsoring (DA pour 1 $)<input id="kUsd" type="number" min="50" max="2000" step="1" placeholder="350"></label>
       <label>Identifiant du Meta Pixel (facultatif)<input id="kPixel" inputmode="numeric" maxlength="20" placeholder="ex. 123456789012345"><span class="mute small">Dans le Gestionnaire d'événements Meta. Sert à mesurer les visites, les demandes et à recibler les visiteurs en publicité. Vide = aucun suivi.</span></label>
     </div>
+    <h3 style="margin-top:16px">Moyens de paiement (bouton « Payer » du site)</h3>
+    <p class="mute small">Choisissez une icône, le nom affiché au client et le numéro (RIP, CCP, compte…) ou la consigne. Le client peut copier le numéro d'un geste. 12 au plus.</p>
+    <div id="kPay"></div>
     <button class="primary" id="saveContact" style="margin-top:12px">Enregistrer</button>
 
     <h2 style="margin-top:20px">Tarifs</h2>
@@ -214,6 +215,7 @@
   import { app, db, usingEmulator, trackingUrl } from "../lib/firebase.js";
   import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
   import { collection, doc, getDoc, getDocs, limit, orderBy, query, where, writeBatch, runTransaction, serverTimestamp, deleteDoc, deleteField } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+  import { PAY_ICONS, payMethods, MAX_METHODS } from "../lib/pay.js";
   import { DEFAULT_CATALOG, assertCatalog, studioFromGrid, gridFromStudio, normalizeDzPhone, percentOfDzd, verifyOrderPricing, whatsappLink, staffWhatsappText, paymentWhatsappText, shortCode, formatRef, fmtDA, algiersLabel, utcMsToAlgiers } from "../lib/studio-core.js";
 
   // Doit être identique à bootstrapEmails() dans firestore.rules.
@@ -617,13 +619,24 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
   }
 
   // ---------- Coordonnées ----------
+  let payList = [];
   async function loadContact() {
     const s = await getDoc(doc(db, "publicSettings", "contact"));
     const k = s.exists() ? s.data() : {};
     $("kName").value = k.studioName || ""; $("kWhatsapp").value = k.whatsapp ? "0" + k.whatsapp.slice(3) : "";
-    $("kHold").value = k.holdHours || 24; $("kBaridi").value = k.baridimob || ""; $("kCcp").value = k.ccp || ""; $("kNote").value = k.depositNote || "";
+    $("kHold").value = k.holdHours || 24; $("kNote").value = k.depositNote || "";
+    payList = payMethods(k).map((m) => ({ ...m }));
+    $("kPay").replaceChildren(listEditor(payList, [["icon", "Icône", "select", Object.entries(PAY_ICONS).map(([id, [label]]) => [id, label])],
+      ["name", "Nom affiché", "text"], ["details", "Numéro ou consigne", "text"]], () => ({ icon: "mobile", name: "", details: "" }), "+ Ajouter un moyen de paiement"));
     $("kPixel").value = k.metaPixel || "";
     $("kUsd").value = k.usdRate || 350;
+  }
+  function cleanPay() {
+    const list = payList.map((m) => ({ icon: PAY_ICONS[m.icon] ? m.icon : "other", name: String(m.name || "").trim().slice(0, 60), details: String(m.details || "").trim().slice(0, 300) }))
+      .filter((m) => m.name || m.details);
+    if (list.some((m) => !m.name)) throw new Error("Moyens de paiement : donnez un nom à chaque ligne.");
+    if (list.length > MAX_METHODS) throw new Error(`Moyens de paiement : ${MAX_METHODS} au plus.`);
+    return list;
   }
   $("saveContact").onclick = (e) => busy(e.target, async () => {
     const raw = $("kWhatsapp").value.trim();
@@ -634,7 +647,7 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     if (metaPixel && !/^\d{5,20}$/.test(metaPixel)) throw new Error("Identifiant du Meta Pixel : seulement des chiffres (5 à 20).");
     const usdRate = Math.round(Number($("kUsd").value) || 350);
     if (!(usdRate >= 50 && usdRate <= 2000)) throw new Error("Taux du dollar : entre 50 et 2000 DA.");
-    const data = { metaPixel, usdRate, studioName: $("kName").value.trim().slice(0, 80), whatsapp, holdHours, baridimob: $("kBaridi").value.trim().slice(0, 80), ccp: $("kCcp").value.trim().slice(0, 80), depositNote: $("kNote").value.trim().slice(0, 300) };
+    const data = { metaPixel, usdRate, studioName: $("kName").value.trim().slice(0, 80), whatsapp, holdHours, payMethods: cleanPay(), depositNote: $("kNote").value.trim().slice(0, 300) };
     const w = writeBatch(db);
     const auditId = audit(w, "settings.contact", "publicSettings", "contact", null, data);
     w.set(doc(db, "publicSettings", "contact"), { ...data, updatedAt: serverTimestamp(), auditId });
@@ -732,6 +745,13 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     const draw = () => {
       const head = el("tr", {}, ...cols.map((c) => el("th", { textContent: c[1] })), el("th"));
       const rows = arr.map((item, i) => el("tr", {}, ...cols.map(([key, title, type = "number", step = 100]) => {
+        if (type === "select") {
+          const sel = el("select", {}, ...step.map(([v, label]) => el("option", { value: v, textContent: label })));
+          sel.value = item[key] ?? step[0][0];
+          sel.onchange = () => (item[key] = sel.value);
+          sel.setAttribute("aria-label", title);
+          return el("td", {}, sel);
+        }
         if (type === "checkbox") {
           const c = el("input", { type: "checkbox", checked: !!item[key] });
           c.onchange = () => (item[key] = c.checked);

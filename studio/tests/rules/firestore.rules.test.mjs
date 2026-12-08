@@ -328,6 +328,9 @@ test("coordonnées : numéro WhatsApp au format 213…, délai d'acompte borné"
   await assertSucceeds(save({ whatsapp: "213555123456", holdHours: 24, usdRate: 350 }));
   await assertFails(save({ whatsapp: "213555123456", holdHours: 24, usdRate: 3.5 }));
   await assertFails(save({ whatsapp: "213555123456", holdHours: 24, usdRate: 99999 }));
+  await assertSucceeds(save({ whatsapp: "213555123456", holdHours: 24, payMethods: [{ icon: "mobile", name: "BaridiMob", details: "0079999" }] }));
+  await assertFails(save({ whatsapp: "213555123456", holdHours: 24, payMethods: "BaridiMob" }));
+  await assertFails(save({ whatsapp: "213555123456", holdHours: 24, payMethods: Array.from({ length: 13 }, (_, i) => ({ icon: "other", name: "M" + i, details: "" })) }));
 });
 
 test("acompte reçu : l'employé confirme (référence, tranches réservées, encaissement, suivi, journal)", async () => {
