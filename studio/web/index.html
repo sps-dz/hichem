@@ -3,40 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Studio — Réserver</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<title>Hichem Sponsor — Réserver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Manrope:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Manrope:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="lib/studio.css">
 <link rel="stylesheet" href="lib/plateau.css">
 </head>
 <body class="client plateau">
-<header class="v-nav">
-  <p class="v-logo" id="studioName">Studio</p>
-  <div class="langs" id="langs" role="group" aria-label="Langue / اللغة / Language"></div>
+<header class="v-nav" id="vNav">
+  <a class="v-logo" href="#vHero" aria-label="Hichem Sponsor"><img src="img/logo-hs.png" alt="" width="223" height="157"><span><b>Hichem <i>Sponsor</i></b><small>Marketing digital</small></span></a>
+  <nav class="v-menu" aria-label="Menu">
+    <a href="#besoin" data-i18n="navNeeds"></a><a href="#vCars" id="navWork" hidden data-i18n="navWork"></a><a href="#vSponsor" data-i18n="navSp"></a><a href="#reserver" data-i18n="navBook"></a>
+  </nav>
+  <div class="v-navend">
+    <a class="v-btn wa sm" id="navWa" target="_blank" rel="noopener" hidden data-i18n="barWa"></a>
+    <div class="langs" id="langs" role="group" aria-label="Langue / اللغة / Language"></div>
+  </div>
 </header>
 <section class="v-hero" id="vHero" aria-labelledby="vTitle">
-  <div class="photo"><img data-photo="hero" alt=""></div>
-  <div class="dark" aria-hidden="true"></div>
-  <div class="grain" aria-hidden="true"></div>
   <div class="txt">
-    <div class="v-meter" dir="ltr" aria-hidden="true"><span><b>3200 K</b></span><span><b>f/2.8</b></span><span><b>1/160 s</b></span><span><b>ISO 200</b></span></div>
-    <h1 class="v-title" id="vTitle"></h1>
+    <p class="v-kicker" data-i18n="vKicker">Vous êtes chez Hichem Sponsor</p>
+    <h1 class="v-title" id="vTitle">Votre marque, filmée <span class="hot">et sponsorisée.</span></h1>
     <p class="v-lead" data-i18n="vLead"></p>
-    <div class="v-row"><button type="button" class="v-btn" data-go="product" data-i18n="vCta"></button><a class="v-btn ghost" href="#vFind" data-i18n="vCta2"></a></div>
+    <div class="v-row"><a class="v-btn" href="#besoin" data-i18n="vCta"></a><a class="v-btn wa" id="heroWa" target="_blank" rel="noopener" hidden data-i18n="vCta2"></a></div>
+  </div>
+  <div class="v-media">
+    <img data-photo="hero" src="img/hero.jpg" alt="" fetchpriority="high">
+    <video id="heroVideo" muted playsinline loop preload="none" aria-hidden="true" hidden></video>
+    <button type="button" class="v-pause" id="heroPause" hidden></button>
   </div>
 </section>
-<div class="v-marquee" aria-hidden="true"><div id="vMarquee"></div></div>
-<!-- Parcours guidé : profil, besoin, délai → service conseillé -->
-<section class="v-sect" id="vFind" hidden aria-labelledby="vFindTitle">
-  <h2 id="vFindTitle" data-i18n="vFindTitle"></h2>
-  <p data-i18n="vFindLead"></p>
-  <div class="quiz" id="vQuiz" aria-live="polite"></div>
+<!-- Choix du besoin : chaque carte mène directement au bon endroit -->
+<section class="v-sect" id="besoin" aria-labelledby="vNeedTitle">
+  <h2 id="vNeedTitle" data-i18n="vNeedTitle"></h2>
+  <p data-i18n="vNeedLead"></p>
+  <div class="v-needs" id="vNeeds"></div>
 </section>
-<section class="v-sect" id="vServices" aria-labelledby="vSvcTitle">
-  <h2 id="vSvcTitle" data-i18n="vSvcTitle"></h2>
-  <p data-i18n="vSvcLead"></p>
-  <div class="v-grid" id="vGrid"></div>
+<section class="v-sect" id="vCars" hidden aria-labelledby="vCarTitle">
+  <h2 id="vCarTitle" data-i18n="vCarTitle"></h2>
+  <p data-i18n="vCarLead"></p>
+  <div class="v-cars" id="vCarList"></div>
 </section>
 <!-- Offres sponsoring : simulateur jours / budget → vues estimées, commande sur WhatsApp -->
 <section class="v-sect" id="vSponsor" aria-labelledby="vSpTitle">
@@ -69,41 +78,19 @@
         <b class="sp-views" id="spViews" dir="ltr"></b>
         <div class="sp-line"><span data-i18n="spPrice"></span><b id="spPriceOut"></b></div>
         <div class="sp-line"><span data-i18n="spUsd"></span><b id="spUsdOut" dir="ltr"></b></div>
-        <a class="v-btn sp-wa" id="spWa" target="_blank" rel="noopener" data-i18n="spOrder"></a>
+        <a class="v-btn wa sp-wa" id="spWa" target="_blank" rel="noopener" data-i18n="spOrder"></a>
         <p class="sp-note" data-i18n="spNote"></p>
       </div>
     </div>
   </div>
 </section>
-<section class="v-sect" id="vCars" hidden aria-labelledby="vCarTitle">
-  <h2 id="vCarTitle" data-i18n="vCarTitle"></h2>
-  <p data-i18n="vCarLead"></p>
-  <div class="v-cars" id="vCarList"></div>
-</section>
-<section class="v-sect" id="vGar" aria-labelledby="vGarTitle">
-  <h2 id="vGarTitle" data-i18n="vGarTitle"></h2>
-  <div class="gar" id="vGarList"></div>
-</section>
-<section class="v-sect" id="vFaq" aria-labelledby="vFaqTitle">
-  <h2 id="vFaqTitle" data-i18n="vFaqTitle"></h2>
-  <div class="faq" id="vFaqList"></div>
-</section>
 <nav class="m-bar" id="mBar" aria-label="Contact">
   <a class="m-wa" id="mWa" target="_blank" rel="noopener" hidden><span data-i18n="barWa"></span></a>
   <button type="button" class="m-book" id="mBook" data-i18n="barBook"></button>
 </nav>
-<button type="button" class="v-fab" id="vFab" data-go="studio"><span class="bulb" aria-hidden="true"></span><span><span data-i18n="vFab"></span><small data-i18n="vFabSub"></small></span></button>
 <main id="reserver">
   <h2 class="v-booktitle" data-i18n="vBookTitle"></h2>
   <p class="lead" data-i18n="intro">Louez le studio à l'heure ou confiez-nous vos photos et vidéos. Le prix s'affiche tout de suite, sans engagement.</p>
-  <div class="how">
-    <b data-i18n="howTitle"></b>
-    <ol>
-      <li data-i18n="how1"></li>
-      <li data-i18n="how2"></li>
-      <li data-i18n="how3"></li>
-    </ol>
-  </div>
   <p id="provisional" class="note" hidden data-i18n="provisional"></p>
 
   <div id="loading" class="msg" data-i18n="loading">Chargement des tarifs…</div>
@@ -245,57 +232,68 @@
 
   <div id="msg" class="msg" role="alert" hidden></div>
 </main>
+<section class="v-sect" id="vGar" aria-labelledby="vGarTitle">
+  <h2 id="vGarTitle" data-i18n="vGarTitle"></h2>
+  <div class="gar" id="vGarList"></div>
+</section>
+<section class="v-sect" id="vFaq" aria-labelledby="vFaqTitle">
+  <h2 id="vFaqTitle" data-i18n="vFaqTitle"></h2>
+  <div class="faq" id="vFaqList"></div>
+</section>
+<footer class="v-foot"><b class="v-footlogo"><img src="img/logo-hs.png" alt="" width="223" height="157">Hichem <i>Sponsor</i></b><a href="suivi.html" data-i18n="openTrack"></a></footer>
 
 <script type="module">
   import { lang, t, tr, money, duration, ltr, applyPage, setOverrides } from "./lib/i18n.js";
   applyPage(document.getElementById("langs"));
-  document.title = "Studio — " + t("pageTitle");
+  document.title = "Hichem Sponsor — " + t("pageTitle");
 
-  // ---------- Page d'accueil « Plateau » ----------
+  // ---------- Page d'accueil ----------
   const V = await import("./lib/vitrine.js");
+  const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
   V.fillPhotos();
   V.riseTitle(document.getElementById("vTitle"), t("vTitle1"), t("vTitle2"));
-  V.beam(document.getElementById("vHero"));
-  function setLogo(name) {
-    const parts = String(name).trim().split(/\s+/);
-    const last = parts.length > 1 ? parts.pop() : "";
-    const logo = document.getElementById("studioName");
-    logo.replaceChildren(parts.join(" ") + (last ? " " : ""));
-    if (last) logo.append(Object.assign(document.createElement("i"), { textContent: last }));
-  }
-  setLogo("Studio");
+  V.heroVideo(document.getElementById("heroVideo"), document.getElementById("heroPause"), { pause: t("vPause"), play: t("vPlay") });
+  // Sponsoring : vers le simulateur ; studio : droit au calendrier ; autres services : leur formulaire.
   function goTo(id) {
-    if (id === "sponsor") return document.getElementById("vSponsor").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    if ([...document.getElementById("tabs").children].some((b) => b.dataset.id === id)) selectTab(id);
-    // Le studio : on va droit au calendrier ; les autres services : en haut de « Réserver ».
-    const target = id === "studio" && !document.getElementById("shop").hidden ? document.querySelector('section[data-tab="studio"]') : document.getElementById("reserver");
-    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (id === "sponsor") return document.getElementById("vSponsor").scrollIntoView({ behavior: smooth() });
+    const shop = document.getElementById("shop");
+    if (!shop.hidden && [...document.getElementById("tabs").children].some((b) => b.dataset.id === id)) {
+      selectTab(id);
+      return document.querySelector(`section[data-tab="${id}"]`).scrollIntoView({ behavior: smooth() });
+    }
+    document.getElementById("reserver").scrollIntoView({ behavior: smooth() });
   }
-  document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => goTo(b.dataset.go)));
-  // Le bouton flottant s'efface quand la réservation du studio est déjà à l'écran.
-  new IntersectionObserver(([e]) => document.getElementById("vFab").classList.toggle("away", e.isIntersecting), { threshold: .05 })
-    .observe(document.querySelector('section[data-tab="studio"]'));
+  // Barre mobile : « Réserver » ramène au choix du besoin ; elle n'apparaît qu'après le grand visuel.
+  document.getElementById("mBook").onclick = () => document.getElementById("besoin").scrollIntoView({ behavior: smooth() });
+  new IntersectionObserver(([e]) => document.getElementById("mBar").classList.toggle("show", !e.isIntersecting), { threshold: 0 })
+    .observe(document.getElementById("vHero"));
+  // En-tête : transparent sur le grand visuel, puis blanc avec une ombre.
+  addEventListener("scroll", () => document.getElementById("vNav").classList.toggle("stuck", scrollY > 8), { passive: true });
+
+  const NEED_ORDER = ["sponsor", "product", "video", "editing", "ad", "studio"];
   function buildVitrine(enabled) {
-    const svc = enabled.filter((id) => id !== "studio");
-    const names = enabled.map((id) => t("tab_" + id));
-    document.getElementById("vMarquee").replaceChildren(...[...names, ...names].map((n) => Object.assign(document.createElement("span"), { textContent: n })));
-    document.getElementById("vGrid").replaceChildren(...svc.map((id, i) => {
-      const b = el("button", { type: "button", className: "v-card" },
-        el("div", { className: "pic" }, Object.assign(document.createElement("img"), { alt: "" })),
+    const needs = NEED_ORDER.filter((id) => id === "sponsor" ? !document.getElementById("vSponsor").hidden : enabled.includes(id));
+    const arrow = document.dir === "rtl" ? " ←" : " →";
+    document.getElementById("vNeeds").replaceChildren(...needs.map((id) => {
+      const img = Object.assign(document.createElement("img"), { alt: "", loading: "lazy", decoding: "async" });
+      img.dataset.photo = id;
+      const b = el("button", { type: "button", className: "v-need" + (id === "sponsor" ? " star" : "") },
+        el("div", { className: "pic" }, img),
         el("div", { className: "body" },
-          el("span", { className: "num", textContent: String(i + 1).padStart(2, "0") }),
-          el("b", { textContent: t("tab_" + id) }),
-          el("span", { className: "d", textContent: t("tabd_" + id) }),
-          el("span", { className: "go", textContent: t("vCardGo") + (document.dir === "rtl" ? " ←" : " →") })));
-      b.querySelector("img").dataset.photo = id;
-      b.onclick = () => goTo(id);
-      V.glow(b);
+          el("b", { textContent: t("nt_" + id) }),
+          el("span", { className: "d", textContent: t("nd_" + id) }),
+          el("span", { className: "go", textContent: t("ng_" + id) + arrow })));
+      b.dataset.need = id;
+      b.onclick = () => {
+        track("FindLocation", { content_name: id });
+        try { history.replaceState(null, "", "?besoin=" + id + location.hash); } catch { /* sans importance */ }
+        goTo(id);
+      };
       return b;
     }));
-    V.fillPhotos(document.getElementById("vGrid"));
-    document.getElementById("vServices").hidden = !svc.length;
-    document.getElementById("vFab").hidden = !enabled.includes("studio");
-    document.querySelector('.v-btn[data-go="product"]').hidden = !enabled.includes("product");
+    document.getElementById("vNeeds").dataset.n = String(needs.length);
+    V.fillPhotos(document.getElementById("vNeeds"));
+    document.getElementById("besoin").hidden = !needs.length;
   }
 
   // ---------- Meta Pixel (publicité) ----------
@@ -313,52 +311,9 @@
     try { if (window.fbq) window.fbq(custom ? "trackCustom" : "track", event, params || {}); } catch { /* jamais bloquant */ }
   }
 
-  // ---------- Parcours guidé, garanties, FAQ, barre mobile ----------
+  // ---------- Garanties, FAQ, boutons WhatsApp ----------
   // Les messages WhatsApp envoyés au studio restent en français, quelle que soit la langue du site.
-  const PROFILES = [["shop", "E-commerçant"], ["brand", "Marque ou créateur"], ["perso", "Particulier"], ["pro", "Photographe / vidéaste"]];
-  const NEEDS = [["product", "Photos de produits"], ["video", "Vidéos (reels, pub)"], ["editing", "Montage de vidéos"], ["studio", "Studio pour tourner moi-même"], ["ad", "Pub complète"], ["sponsor", "Sponsoring (pub Meta)"]];
-  const WHEN = [["week", "Cette semaine"], ["month", "Ce mois-ci"], ["info", "Je me renseigne"]];
-  const ADVISED = { shop: "product", brand: "sponsor", perso: "studio", pro: "studio" }; // besoin conseillé selon le profil
-  const frOf = (list, id) => (list.find((x) => x[0] === id) || [, id])[1];
   const waHref = (text) => { try { return contact.whatsapp ? whatsappLink(contact.whatsapp, text) : ""; } catch { return ""; } };
-
-  function buildQuiz(enabled) {
-    const box = document.getElementById("vQuiz");
-    const needs = NEEDS.filter(([id]) => id === "sponsor" || enabled.includes(id));
-    document.getElementById("vFind").hidden = needs.length < 2;
-    const ans = {};
-    const arrow = document.dir === "rtl" ? "←" : "→";
-    const head = (n, q) => [el("p", { className: "qstep", textContent: t("qStep", { n }) }), el("h3", { textContent: t(q) })];
-    const choice = (label, sub, onPick, extra = "") => {
-      const b = el("button", { type: "button", className: "qopt" + extra }, el("b", { textContent: label }), ...(sub ? [el("span", { textContent: sub })] : []));
-      b.onclick = onPick;
-      V.glow(b);
-      return b;
-    };
-    const back = (to) => el("button", { type: "button", className: "qback", textContent: t("qBack"), onclick: to });
-    const step1 = () => box.replaceChildren(...head(1, "q1"), el("div", { className: "qgrid" },
-      ...PROFILES.map(([id]) => choice(t("p_" + id), t("p_" + id + "D"), () => { ans.profile = id; step2(); }))));
-    const step2 = () => box.replaceChildren(...head(2, "q2"), el("div", { className: "qgrid" },
-      ...needs.map(([id]) => choice(t("n_" + id), ADVISED[ans.profile] === id ? t("recommended") : "", () => { ans.need = id; step3(); }, ADVISED[ans.profile] === id ? " hot" : ""))), back(step1));
-    const step3 = () => box.replaceChildren(...head(3, "q3"), el("div", { className: "qgrid three" },
-      ...WHEN.map(([id]) => choice(t("w_" + id), "", () => { ans.when = id; result(); }))), back(step2));
-    const result = () => {
-      track("QuizTermine", { profil: ans.profile, besoin: ans.need, delai: ans.when }, true);
-      const go = el("button", { type: "button", className: "v-btn", textContent: t(ans.need === "sponsor" ? "rGoSp" : "rGo") + " " + arrow });
-      go.onclick = () => { track("FindLocation", { content_name: ans.need }); goTo(ans.need); };
-      const text = `Bonjour, je viens du site du studio.\nProfil : ${frOf(PROFILES, ans.profile)}\nBesoin : ${frOf(NEEDS, ans.need)}\nPour : ${frOf(WHEN, ans.when).toLowerCase()}\nPouvez-vous m'envoyer les détails et les prix ?`;
-      const href = waHref(text);
-      const wa = href ? [el("a", { className: "v-btn ghost wa", href, target: "_blank", rel: "noopener", textContent: t("rWa"), onclick: () => track("Contact", { content_name: "quiz" }) })] : [];
-      box.replaceChildren(
-        el("p", { className: "qstep", textContent: t("rKicker") }),
-        el("h3", { className: "qres", textContent: t("tab_" + ans.need) }),
-        el("p", { className: "qwhy", textContent: t("tabd_" + ans.need) }),
-        el("p", { textContent: t("r_" + ans.when) }),
-        el("div", { className: "v-row" }, go, ...wa),
-        el("button", { type: "button", className: "qback", textContent: t("qRestart"), onclick: step1 }));
-    };
-    step1();
-  }
 
   function buildTrust() {
     const gar = [1, 2, 3, 4].filter((i) => t(`g${i}t`).trim());
@@ -375,12 +330,13 @@
   }
 
   function buildBar() {
-    const href = waHref("Bonjour, je viens du site du studio et j'ai une question.");
-    const wa = document.getElementById("mWa");
-    wa.hidden = !href;
-    if (href) { wa.href = href; wa.onclick = () => track("Contact", { content_name: "barre" }); }
-    document.getElementById("mBook").onclick = () => goTo(null);
-    document.getElementById("dWaLink").addEventListener("click", () => track("Contact", { content_name: "demande" }));
+    const href = waHref("Bonjour, je viens du site Hichem Sponsor et j'ai une question.");
+    for (const [id, where] of [["mWa", "barre"], ["navWa", "en-tete"], ["heroWa", "accueil"]]) {
+      const a = $(id);
+      a.hidden = !href;
+      if (href) { a.href = href; a.onclick = () => track("Contact", { content_name: where }); }
+    }
+    $("dWaLink").addEventListener("click", () => track("Contact", { content_name: "demande" }));
     document.body.classList.add("has-mbar");
   }
 
@@ -453,6 +409,7 @@
     setOverrides(site.texts);
     applyPage(null);
     V.riseTitle(document.getElementById("vTitle"), t("vTitle1"), t("vTitle2"));
+    V.heroVideo(document.getElementById("heroVideo"), document.getElementById("heroPause"), { pause: t("vPause"), play: t("vPlay") });
     await Promise.all(Object.entries(site.photos || {}).map(async ([slot, id]) => { const src = await media(id); if (src) V.PHOTOS[slot] = src; }));
     V.fillPhotos();
     renderCarousels((site.carousels || []).filter((c) => c.media?.length), media);
@@ -493,6 +450,7 @@
       return card;
     }));
     document.getElementById("vCars").hidden = !cars.length;
+    document.getElementById("navWork").hidden = !cars.length;
   }
 
   const { db, trackingUrl } = await import("./lib/firebase.js");
@@ -932,7 +890,6 @@
     if (!c.exists()) throw new Error(t("notPublished"));
     catalog = c.data().catalog;
     if (k.exists()) contact = { ...contact, ...k.data() };
-    if (contact.studioName) { setLogo(contact.studioName); document.title = contact.studioName + " — " + t("pageTitle"); }
     $("provisional").hidden = !catalog.provisional;
     const enabled = TABS.filter((id) => catalog[id].enabled);
     $("tabs").replaceChildren(...enabled.map((id) => {
@@ -946,12 +903,15 @@
     saveCart();
     initStudio(); initOthers();
     selectTab(enabled[0]);
+    buildTrust(); buildBar();
+    await buildSponsor().catch(() => ($("vSponsor").hidden = true));
     buildVitrine(enabled);
-    buildQuiz(enabled); buildTrust(); buildBar();
-    buildSponsor().catch(() => ($("vSponsor").hidden = true));
     loadPixel(contact.metaPixel);
     $("loading").hidden = true; $("shop").hidden = false;
     renderCart();
+    // Lien partagé avec ?besoin=… : on ouvre directement le bon service.
+    const asked = new URLSearchParams(location.search).get("besoin");
+    if (NEED_ORDER.includes(asked)) goTo(asked);
   } catch (e) {
     $("loading").textContent = errText(e);
     $("loading").className = "msg bad";
