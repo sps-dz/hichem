@@ -296,3 +296,12 @@ body.plateau .g-hero::before { content: ""; position: absolute; z-index: -1; ins
 .g-cta { margin-top: 16px; padding: clamp(18px, 3vw, 28px); border-radius: 18px; background: var(--blue); color: #fff; display: grid; gap: 14px; }
 .g-cta p { margin: 0; font-weight: 700; font-size: 18px; }
 .g-cta .v-btn.ghost { background: #fff; border-color: #fff; }
+
+/* ---------- Parcours de réservation simplifié ---------- */
+.v-need .from { color: var(--red); font-weight: 800; font-size: 15px; }
+.v-need .from::first-letter { text-transform: uppercase; }
+#done { scroll-margin-top: calc(var(--nav-h) + 12px); }
+.stepno { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-inline-end: 8px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 14px; vertical-align: middle; }
+.sendsum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--bg-alt); }
+.sendsum b { color: var(--red); font-size: 18px; }
+.plateau button.link.addmore { display: inline-block; margin-top: 10px; color: var(--blue); font-weight: 700; text-decoration: none; min-height: 40px; }
