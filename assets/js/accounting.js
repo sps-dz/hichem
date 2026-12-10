@@ -299,6 +299,12 @@
       var settled = t.paid && t.paidAccount !== 'avance';
       ev.push({ date: t.date, ts: t.createdAt || 0, label: 'Vente — ' + (t.offerName || '') + (t.duration || t.customDurationDays ? ' (' + (t.duration || t.customDurationDays) + ' j)' : ''), debit: Number(t.priceDzd || 0), credit: settled ? Number(t.priceDzd || 0) : 0, note: settled ? 'réglée' : (t.paid ? 'payée par avance' : '') });
     });
+    // SPONSOR OUVERT : lignes quotidiennes non encore regroupées dans la vente récapitulative
+    (appState.openSponsorDays || []).forEach(function (d) {
+      if (!d || d.clientId !== clientId || (FC && !FC.inLedger(d))) return;
+      if (X.find(appState.transactions, 'tx-os-' + d.sponsorId)) return;
+      ev.push({ date: d.date, ts: d.createdAt || 0, label: 'Sponsor ouvert — ' + X.fmtDate(d.date) + (d.status === 'confirme' ? '' : ' (estimé)'), debit: Number(d.dzd || 0), credit: 0, note: '' });
+    });
     (appState.payments || []).forEach(function (p) {
       if (p.clientId !== clientId) return;
       if (FC && !FC.inLedger(p)) return;

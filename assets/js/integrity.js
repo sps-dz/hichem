@@ -38,7 +38,8 @@
       if (!t.paid || t.paidAccount === 'avance') due += num(t.priceDzd);
     });
     (appState.payments || []).forEach(function (p) { if (p && p.clientId === c.id) paid += num(p.amount); });
-    return due - paid;
+    var os = {}; if (window.OpenSponsor && typeof OpenSponsor.addDebtDeltas === 'function') OpenSponsor.addDebtDeltas(os);   // lignes de sponsors ouverts (non clôturés)
+    return due + num(os[c.id]) - paid;
   }
   function clientGaps() {
     if (window.FinanceCore && FinanceCore.active()) return FinanceCore.clientGaps();
@@ -48,6 +49,7 @@
       if (!t.paid || t.paidAccount === 'avance') exp[t.clientId] = (exp[t.clientId] || 0) + num(t.priceDzd);
     });
     (appState.payments || []).forEach(function (p) { if (p && p.clientId) exp[p.clientId] = (exp[p.clientId] || 0) - num(p.amount); });
+    if (window.OpenSponsor && typeof OpenSponsor.addDebtDeltas === 'function') OpenSponsor.addDebtDeltas(exp);   // lignes de sponsors ouverts (non clôturés)
     return clients().map(function (c) { var e = exp[c.id] || 0, cur = num(c.unpaid); return { c: c, exp: e, cur: cur, diff: cur - e }; })
       .filter(function (r) { return Math.abs(r.diff) > 1; }).sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
   }

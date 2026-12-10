@@ -81,6 +81,19 @@ service cloud.firestore {
       allow delete: if isAuthenticatedAdmin();
     }
 
+    // SPONSOR OUVERT : sponsors sans date de fin et leurs lignes quotidiennes
+    match /openSponsors/{docId} {
+      allow read: if true;
+      allow create, update: if isWellFormed();
+      allow delete: if isAuthenticatedAdmin();
+    }
+
+    match /openSponsorDays/{docId} {
+      allow read: if true;
+      allow create, update: if isWellFormed();
+      allow delete: if isAuthenticatedAdmin();
+    }
+
     match /todoTransactions/{docId} {
       allow read: if true;
       allow create, update: if isWellFormed();

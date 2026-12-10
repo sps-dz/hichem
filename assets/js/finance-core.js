@@ -161,6 +161,8 @@
       if (!t.paid || t.paidAccount === 'avance') d[t.clientId] = (d[t.clientId] || 0) + num(t.priceDzd);
     });
     (appState.payments || []).forEach(function (p) { if (p && p.clientId && inLedger(p)) d[p.clientId] = (d[p.clientId] || 0) - num(p.amount); });
+    // SPONSOR OUVERT : les lignes quotidiennes (non clôturées) comptent dans la dette comme des ventes non payées.
+    if (window.OpenSponsor && typeof OpenSponsor.addDebtDeltas === 'function') { try { OpenSponsor.addDebtDeltas(d, inLedger); } catch (e) {} }
     return d;
   }
   function expectedUnpaid(clientId) {
