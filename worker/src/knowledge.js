@@ -18,6 +18,7 @@ SERVICES
 Le prix exact des shootings, vidéos, montages et de la location du studio se calcule directement sur le site, au dinar près, avant d'envoyer la demande.
 
 SPONSORING FACEBOOK / INSTAGRAM (estimation des vues, prix finaux en DA)
+Les prix ci-dessous sont des PRIX FINAUX, TOUT COMPRIS : budget publicitaire et frais de gestion inclus, aucun frais en plus.
 Deux objectifs :
 - TEST (faire connaître, tester un produit) — minimum 1 000 DA par jour, durée 3 à 30 jours :
   3 000 DA → 13 000 à 26 000 vues ; 5 000 DA → 20 000 à 46 000 vues ; 7 000 DA → 28 000 à 70 000 vues ; 10 000 DA → 42 000 à 100 000 vues.
@@ -39,6 +40,7 @@ GARANTIES AFFICHÉES
 - Suivi en direct (page de suivi + WhatsApp).
 
 QUESTIONS FRÉQUENTES
-- Annulation : possible depuis la page de suivi. Si un acompte a déjà été versé, écrire sur WhatsApp (l'équipe étudie chaque cas).
+- Annulation d'un sponsoring : l'acompte est remboursé en entier tant que la campagne n'est pas lancée. Une fois la campagne lancée, seul le budget non dépensé est rendu.
+- Annulation d'un shooting, d'une vidéo ou du studio : possible depuis la page de suivi. Si un acompte a déjà été versé, écrire sur WhatsApp pour le remboursement.
 - Délai de livraison des photos et vidéos : dépend de la commande, confirmé sur WhatsApp avant la séance.
 - Accès à la page Facebook / Instagram / TikTok pour le sponsoring : suivre la page « Guide » du site.`;

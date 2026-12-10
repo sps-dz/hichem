@@ -71,6 +71,15 @@
     daysOf(s.id).forEach(function (d) { t.usd += num(d.usd); t.dzd += num(d.dzd); t.n++; if (d.status !== 'confirme') t.open++; });
     t.usd = r2(t.usd); return t;
   }
+  // Plafond de dette (décision du 10/12/2026) : alerte quand la dette du client atteint 7 jours de budget.
+  var CAP_DAYS = 7;
+  function capInfo(s) {
+    if (!s || s.status !== 'active') return null;
+    var limit = dzdOf(r2(currentBudget(s) * CAP_DAYS), s.rate), debt = debtOf(s.clientId);
+    return { limit: limit, debt: debt, over: limit > 0 && debt >= limit };
+  }
+  OS.capInfo = capInfo; OS.CAP_DAYS = CAP_DAYS;
+  OS.overCap = function () { return sponsors().filter(function (s) { var c = capInfo(s); return c && c.over; }); };
   function needsUpdate() { return sponsors().filter(function (s) { return s.status === 'active' && pending(s).length > 0; }); }
   function hasLiveSponsors() { return sponsors().some(function (s) { return s.status !== 'closed'; }); }
 
@@ -496,6 +505,10 @@
     var m = { active: ['Actif', 'bg-green-100 text-green-700'], stopped: ['Arrêté', 'bg-gray-200 text-gray-700'], closing: ['Clôture…', 'bg-gray-200 text-gray-700'], closed: ['Clôturé', 'bg-slate-100 text-slate-600'] }[s.status] || [s.status, 'bg-gray-100'];
     return '<span class="whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded-full ' + m[1] + '">' + E(m[0]) + '</span>';
   }
+  function capBadge(s) {
+    var c = capInfo(s); if (!c || !c.over) return '';
+    return '<div class="mt-1"><span class="whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700" title="Dette du client : ' + E(X.fmt(c.debt)) + ' (plafond ' + E(X.fmt(c.limit)) + ' = ' + CAP_DAYS + ' jours de budget)"><i class="fas fa-triangle-exclamation"></i> Dette ≥ plafond</span></div>';
+  }
   var openBadge = '<span class="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700"><i class="fas fa-infinity"></i> Ouvert</span>';
   function head(title, sub) {
     return '<div class="mb-4 flex items-center justify-between flex-wrap gap-2"><div><h2 class="text-2xl font-bold text-gray-800 dark:text-white"><i class="fas fa-infinity text-indigo-600 mr-2"></i>' + E(title) + '</h2>' + (sub ? '<p class="text-xs text-gray-500 mt-1">' + sub + '</p>' : '') + '</div>' +
@@ -520,7 +533,7 @@
       list.map(function (s) {
         var t = totals(s), cb = s.status === 'closed' ? num(s.lastBudgetUsd) : currentBudget(s);
         return '<tr class="border-t" data-osq="' + E(searchText(s)) + '"><td class="p-3 font-bold">' + E((client(s.clientId) || {}).name || s.clientName || 'Client') + '<div class="text-[11px] text-gray-400">' + E(PLATFORMS[s.platform] || '') + ' · depuis le ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : '') + '</div></td>' +
-          '<td class="p-3">' + openBadge + '</td><td class="p-3">' + statusBadge(s) + '</td>' +
+          '<td class="p-3">' + openBadge + '</td><td class="p-3">' + statusBadge(s) + capBadge(s) + '</td>' +
           '<td class="p-3 text-right font-mono whitespace-nowrap">' + X.usd(cb) + '<div class="text-[11px] text-gray-400">/ jour</div></td>' +
           '<td class="p-3 text-right font-mono whitespace-nowrap">' + X.usd(t.usd) + '<div class="text-[11px] text-gray-500">' + X.fmt(t.dzd) + '</div></td>' +
           '<td class="p-3 text-center">' + (t.open ? '<span class="font-black text-amber-600">' + t.open + '</span>' : '<span class="text-green-600"><i class="fas fa-check"></i></span>') + '</td>' +
@@ -545,6 +558,8 @@
       '<h3 class="text-xl font-black text-gray-800 dark:text-white">' + E((client(s.clientId) || {}).name || s.clientName || 'Client') + ' — ' + E(PLATFORMS[s.platform] || '') + '</h3>' +
       '<p class="text-xs text-gray-500">Début ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : ' · sans date de fin') + ' · taux ' + E(s.rate) + ' DA/$ · créé par ' + E(s.createdBy || '') + '</p></div>' +
       '<div class="grid grid-cols-3 gap-3 text-center"><div><div class="text-[11px] text-gray-500">Budget actuel</div><div class="font-black">' + X.usd(s.status === 'closed' ? s.lastBudgetUsd : currentBudget(s)) + '</div></div><div><div class="text-[11px] text-gray-500">Total</div><div class="font-black">' + X.usd(t.usd) + '</div><div class="text-[11px]">' + X.fmt(t.dzd) + '</div></div><div><div class="text-[11px] text-gray-500">Non confirmés</div><div class="font-black ' + (t.open ? 'text-amber-600' : 'text-green-600') + '">' + t.open + '</div></div></div></div>';
+    var cap = capInfo(s);
+    if (cap && cap.over) h += '<div class="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"><i class="fas fa-triangle-exclamation mr-1"></i><b>Plafond de dette atteint.</b> Dette du client : ' + E(X.fmt(cap.debt)) + ', plafond : ' + E(X.fmt(cap.limit)) + ' (' + CAP_DAYS + ' jours de budget). Demandez un paiement ou arrêtez le sponsor.</div>';
     if (s.status === 'active' && !ro()) h += '<div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">' +
       '<div class="min-w-0 p-3 rounded-xl bg-gray-50 border"><label class="text-xs font-bold text-gray-600" for="osNewBudget">Nouveau budget quotidien (USD), effectif le ' + E(X.fmtDate(X.addDays(today(), 1))) + '</label><div class="flex gap-2 mt-1"><input id="osNewBudget" type="number" min="0.01" step="0.01" inputmode="decimal" class="flex-1 min-w-0 p-2 border rounded-lg" placeholder="' + E(currentBudget(s)) + '"><button onclick="osBudget(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg bg-indigo-600 text-white font-bold text-xs">Modifier</button></div></div>' +
       '<div class="min-w-0 p-3 rounded-xl bg-red-50 border border-red-100"><label class="text-xs font-bold text-red-700" for="osEnd">Date de fin (dernier jour facturé)</label><div class="flex flex-wrap gap-2 mt-1"><input id="osEnd" type="date" value="' + E(today()) + '" max="' + E(today()) + '" class="flex-1 min-w-[9rem] p-2 border rounded-lg"><button onclick="osStop(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg bg-red-600 text-white font-bold text-xs">Arrêter le sponsor</button></div></div></div>';
@@ -600,5 +615,5 @@
   if (window.auth && typeof auth.onAuthStateChanged === 'function') { try { auth.onAuthStateChanged(function () { setTimeout(boot, 0); }); } catch (e) {} }
   window.addEventListener('load', function () { setTimeout(boot, 600); });
 
-  OS._internals = { budgetAt: budgetAt, dzdOf: dzdOf, debtOf: debtOf, generate: generate, cleanup: cleanup, dayId: dayId, needsUpdate: needsUpdate, totals: totals };
+  OS._internals = { budgetAt: budgetAt, capInfo: capInfo, dzdOf: dzdOf, debtOf: debtOf, generate: generate, cleanup: cleanup, dayId: dayId, needsUpdate: needsUpdate, totals: totals };
 })();
