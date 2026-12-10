@@ -19,6 +19,9 @@
   // ---------------------------------------------------------------- données
   function bookings() { return S.list('studioBookings'); }
   function shoots() { return S.list('productShoots'); }
+  // Réservations du site client (lecture seule, studio-site-sync.js) : affichées, jamais enregistrées dans le CRM.
+  function siteRows() { try { return (window.StudioSite && StudioSite.rows()) || []; } catch (e) { return []; } }
+  function allBookings() { return bookings().concat(siteRows()); }
   function cfg() {
     var c = S.get('studioSettings', {}) || {};
     return { open: c.open || '09:00', close: c.close || '19:00', defaultMin: num(c.defaultMin) > 0 ? num(c.defaultMin) : 120, onePerDay: !!c.onePerDay };
@@ -100,7 +103,7 @@
   // Retourne le rendez-vous en conflit (ou null). Les rendez-vous annulés ne bloquent jamais.
   function findConflict(date, start, durMin, ignoreId) {
     var s = toMin(start), e = s + durMin, one = cfg().onePerDay;
-    return bookings().find(function (b) {
+    return allBookings().find(function (b) {
       if (b.id === ignoreId || b.status === 'annule' || b.date !== date) return false;
       if (one) return true;
       return s < endOf(b) && toMin(b.start) < e;
@@ -192,6 +195,7 @@
   };
 
   function bookingRow(b) {
+    if (b.site && window.StudioSite) return StudioSite.row(b, payInfo, toHM(endOf(b)), dayName);
     var p = payInfo(b), cancelled = b.status === 'annule', done = b.status === 'termine', past = b.date < X.today() && b.status === 'confirme';
     var stBadge = cancelled ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-200 text-gray-600">Annulé</span>' : done ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-700">Terminé</span>' : past ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700">Date passée — à clôturer</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-700">Confirmé</span>';
     var acts = '';
@@ -213,7 +217,7 @@
 
   function monthGrid(ym) {
     var m = String(ym).match(/^(\d{4})-(\d{2})$/), y = Number(m[1]), mo = Number(m[2]) - 1, first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0).getDate(), lead = (first.getDay() + 6) % 7, today = X.today(), cells = '';
-    var count = {}; bookings().forEach(function (b) { if (b.status !== 'annule' && String(b.date).slice(0, 7) === ym) count[b.date] = (count[b.date] || 0) + 1; });
+    var count = {}; allBookings().forEach(function (b) { if (b.status !== 'annule' && String(b.date).slice(0, 7) === ym) count[b.date] = (count[b.date] || 0) + 1; });
     for (var i = 0; i < lead; i++) cells += '<div></div>';
     for (var d = 1; d <= last; d++) {
       var ymd = ym + '-' + String(d).padStart(2, '0'), n = count[ymd] || 0, sel = ST.day === ymd;
@@ -223,11 +227,11 @@
   }
 
   function renderStudio(c) {
-    var ym = ST.month || (ST.month = X.month()), today = X.today(), all = bookings(), live = all.filter(function (b) { return b.status !== 'annule'; });
-    var edit = ST.editB ? X.find(all, ST.editB) : null, cf = cfg();
+    var ym = ST.month || (ST.month = X.month()), today = X.today(), all = allBookings(), live = all.filter(function (b) { return b.status !== 'annule'; });
+    var edit = ST.editB ? X.find(bookings(), ST.editB) : null, cf = cfg();
     var todayN = live.filter(function (b) { return b.date === today && b.status === 'confirme'; }).length;
     var upN = live.filter(function (b) { return b.date >= today && b.status === 'confirme'; }).length;
-    var unpaid = live.filter(function (b) { return b.status !== 'termine' || true; }).filter(function (b) { return payInfo(b).rest > 0; });
+    var unpaid = live.filter(function (b) { return b.status !== 'attente'; }).filter(function (b) { return payInfo(b).rest > 0; });
     var rest = unpaid.reduce(function (s, b) { return s + payInfo(b).rest; }, 0);
     var inMonth = all.filter(function (b) { return ST.day ? b.date === ST.day : String(b.date).slice(0, 7) === ym; }).sort(function (a, b) { return (a.date + a.start) < (b.date + b.start) ? -1 : 1; });
     var listHtml = '', last = '';
@@ -252,6 +256,7 @@
       '<label class="text-xs font-bold text-gray-600 flex items-center gap-2 pb-2"><input id="stsOne" type="checkbox"' + (cf.onePerDay ? ' checked' : '') + '> Un seul rendez-vous par jour</label>' +
       X.btn('Enregistrer', 'stuSet()', 'bg-gray-800 text-white', 'fa-floppy-disk') + '</div><p class="text-[11px] text-gray-400 mt-2">Heures d\'ouverture : servent aux créneaux proposés. Par défaut, deux rendez-vous ne peuvent pas se chevaucher le même jour ; cochez « un seul par jour » pour bloquer toute la journée dès qu\'un rendez-vous existe.</p></details>' : '';
     c.innerHTML = '<div class="mb-4"><h2 class="text-2xl font-bold text-gray-800 dark:text-white"><i class="fas fa-camera text-indigo-600 mr-2"></i>Rendez-vous studio</h2><p class="text-xs text-gray-500 mt-1">Réservez un créneau : le site refuse tout rendez-vous qui se superpose à un autre.</p></div>' +
+      (window.StudioSite ? StudioSite.banner() + StudioSite.otherCard() : '') +
       '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">' + X.kpi('Aujourd\'hui', todayN, '', 'fa-calendar-day') + X.kpi('À venir', upN, '', 'fa-calendar') + X.kpi('Réservations avec solde', unpaid.length, unpaid.length ? 'text-amber-600' : 'text-green-600', 'fa-hourglass-half') + X.kpi('Reste à encaisser', X.fmt(rest), rest > 0 ? 'text-red-600' : 'text-green-600', 'fa-coins') + '</div>' +
       X.card(edit ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous', 'fa-plus', form + settings) +
       X.card('Planning', 'fa-calendar-days', '<div class="grid grid-cols-1 md:grid-cols-3 gap-6"><div><div class="flex items-center justify-between mb-2"><button type="button" onclick="stuMonth(-1)" class="px-2 py-1 rounded-lg bg-gray-100 text-gray-700 font-bold">‹</button><b class="text-sm">' + E(X.monthLabel(ym)) + '</b><button type="button" onclick="stuMonth(1)" class="px-2 py-1 rounded-lg bg-gray-100 text-gray-700 font-bold">›</button></div>' + monthGrid(ym) +
@@ -363,7 +368,7 @@
   window.GuardsAlerts = function (add, admin) {
     if (typeof _prev === 'function') { try { _prev(add, admin); } catch (e) {} }
     try {
-      var today = X.today(), tomorrow = X.addDays(today, 1), bk = bookings().filter(function (b) { return b.status === 'confirme'; });
+      var today = X.today(), tomorrow = X.addDays(today, 1), bk = allBookings().filter(function (b) { return b.status === 'confirme'; });
       var t = bk.filter(function (b) { return b.date === today; }), tm = bk.filter(function (b) { return b.date === tomorrow; });
       if (t.length) add('warn', 'fa-camera', t.length + ' rendez-vous studio aujourd\'hui', t.map(function (b) { return b.start + ' ' + b.clientName; }).slice(0, 3).join(', '), 'studio', t.length);
       if (tm.length) add('info', 'fa-camera', tm.length + ' rendez-vous studio demain', tm.map(function (b) { return b.start + ' ' + b.clientName; }).slice(0, 3).join(', '), 'studio', tm.length);
