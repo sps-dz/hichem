@@ -48,7 +48,7 @@ const D = {
     nt_ad: "Une pub de A à Z", nd_ad: "De l'idée au tournage. Sur devis.", ng_ad: "Décrire mon projet",
     nt_studio: "Louer le studio", nd_studio: "Le plateau équipé à l'heure, créneaux libres en direct.", ng_studio: "Voir les créneaux",
     vPause: "Mettre la vidéo en pause", vPlay: "Lire la vidéo",
-    navPay: "Paiement", navGuide: "Guide", payBtn: "Payer", payTitle: "Moyens de paiement", payAmount: "Montant à verser",
+    navPay: "Paiement", navGuide: "Guide", navTeam: "Équipe", payBtn: "Payer", payTitle: "Moyens de paiement", payAmount: "Montant à verser",
     guideShort: "Sponsoring : comment nous donner l'accès à votre page ? Voir le guide", addMore: "+ Ajouter un autre service",
     barFinish: "Finaliser", doneStep2: "Versez l'acompte de {p} pour bloquer votre réservation.", fromP: "À partir de {p}",
     payCopy: "Copier", payCopied: "Copié ✓", payNone: "Les moyens de paiement vous seront envoyés sur WhatsApp.", payClose: "Fermer",
@@ -203,7 +203,7 @@ const D = {
     nt_ad: "إعلان من الألف إلى الياء", nd_ad: "من الفكرة إلى التصوير. حسب الطلب.", ng_ad: "صف مشروعك",
     nt_studio: "كراء الاستوديو", nd_studio: "بلاتو مجهّز بالساعة، والأوقات المتاحة مباشرة.", ng_studio: "اطّلع على الأوقات",
     vPause: "إيقاف الفيديو مؤقتًا", vPlay: "تشغيل الفيديو",
-    navPay: "الدفع", navGuide: "الدليل", payBtn: "ادفع", payTitle: "طرق الدفع", payAmount: "المبلغ المطلوب",
+    navPay: "الدفع", navGuide: "الدليل", navTeam: "الفريق", payBtn: "ادفع", payTitle: "طرق الدفع", payAmount: "المبلغ المطلوب",
     guideShort: "الإشهار الممول: كيف تمنحنا الوصول إلى صفحتك؟ اطّلع على الدليل", addMore: "+ أضف خدمة أخرى",
     barFinish: "إتمام الطلب", doneStep2: "ادفع العربون ({p}) لتثبيت حجزك.", fromP: "ابتداءً من {p}",
     payCopy: "نسخ", payCopied: "تم النسخ ✓", payNone: "سنرسل لك طرق الدفع على واتساب.", payClose: "إغلاق",
@@ -357,7 +357,7 @@ const D = {
     nt_ad: "An ad from A to Z", nd_ad: "From the idea to the shoot. On quote.", ng_ad: "Describe my project",
     nt_studio: "Rent the studio", nd_studio: "The equipped set by the hour, free slots live.", ng_studio: "See the slots",
     vPause: "Pause the video", vPlay: "Play the video",
-    navPay: "Payment", navGuide: "Guide", payBtn: "Pay", payTitle: "Payment methods", payAmount: "Amount to pay",
+    navPay: "Payment", navGuide: "Guide", navTeam: "Team", payBtn: "Pay", payTitle: "Payment methods", payAmount: "Amount to pay",
     guideShort: "Sponsoring: how to give us access to your page? See the guide", addMore: "+ Add another service",
     barFinish: "Finish", doneStep2: "Pay the {p} deposit to secure your booking.", fromP: "From {p}",
     payCopy: "Copy", payCopied: "Copied ✓", payNone: "We'll send you the payment methods on WhatsApp.", payClose: "Close",
@@ -648,7 +648,7 @@ export function applyPage(switcher) {
   if (!switcher) return;
   switcher.replaceChildren(...LANGS.map(([id, label]) => {
     const b = document.createElement("button");
-    b.type = "button"; b.lang = id; b.textContent = label;
+    b.type = "button"; b.lang = id; b.textContent = label; b.dataset.s = { fr: "FR", ar: "ع", en: "EN" }[id] || id; b.setAttribute("aria-label", label);
     b.setAttribute("aria-pressed", String(id === lang));
     b.onclick = () => {
       try { localStorage.setItem("studio-lang", id); } catch { /* navigation privée */ }
