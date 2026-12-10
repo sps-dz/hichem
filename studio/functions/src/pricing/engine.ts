@@ -8,7 +8,7 @@
  * figé dans la commande.
  */
 import { invalid } from "../lib/errors";
-import { assertDzd, percentOfDzd } from "../lib/money";
+import { assertDzd, depositOfDzd } from "../lib/money";
 import { algiersToUtcMs, assertHm, assertYmd, slotKeysFor, utcMsToAlgiers } from "../lib/time";
 import { Addon, Catalog, ServiceId, StudioPeriod } from "./catalog";
 
@@ -404,6 +404,6 @@ export function priceCart(cat: Catalog, cartIn: unknown, now: number): Pricing {
   }
   const discount = bestDiscount(cat, lines, subtotal, orderDate);
   const total = subtotal - (discount?.amount ?? 0);
-  const deposit = percentOfDzd(total, cat.depositPercent);
+  const deposit = depositOfDzd(total, cat.depositPercent);
   return { ...base, status: "priced", discount, total, deposit, remaining: total - deposit };
 }

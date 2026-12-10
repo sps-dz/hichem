@@ -36,7 +36,7 @@ test("message WhatsApp du client : demande, lignes, total, acompte et lien de su
   const t = clientWhatsappText({ code: "ABC123", name: "Amine K.", pricing: p, trackingUrl: "https://studio.dz/suivi.html?t=x" });
   assert.match(t, /Demande n° ABC123 — Amine K\./);
   assert.match(t, /Location studio · 2026-12-07 16:00–18:00 : 5 300 DA/); // 2 000 + 2 500 + iPhone 800
-  assert.match(t, /Total : 17 300 DA — acompte 20 % : 3 460 DA/);
+  assert.match(t, /Total : 17 300 DA — acompte 20 % \(500 DA minimum\) : 3 460 DA/);
   // Le lien de suivi est toujours là, juste après le numéro de la demande.
   assert.equal(t.split("\n")[2], "Lien de suivi de ma demande : https://studio.dz/suivi.html?t=x");
   const q = priceCart(cat(), [{ service: "ad", brief: "Pub" }], NOW);

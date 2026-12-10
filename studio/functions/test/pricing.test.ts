@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Catalog, DEFAULT_CATALOG, assertCatalog } from "../src/pricing/catalog";
 import { divRound, priceCart } from "../src/pricing/engine";
-import { percentOfDzd } from "../src/lib/money";
+import { MIN_DEPOSIT_DZD, depositOfDzd } from "../src/lib/money";
 import { publishCatalog, quote, seedDefaultCatalog } from "../src/catalogAdmin";
 import { Deps, bootstrapAdmin } from "../src/staff";
 import { Caller } from "../src/lib/roles";
@@ -311,7 +311,7 @@ test("propriété : sur 3 000 paniers au hasard, les montants sont toujours enti
     assert.ok(ints.every((x) => Number.isSafeInteger(x) && (x as number) >= 0), JSON.stringify(ints));
     assert.equal(r.subtotal, r.lines.reduce((s, l) => s + (l.price as number), 0));
     assert.equal(r.total, r.subtotal - (r.discount?.amount ?? 0));
-    assert.equal(r.deposit, percentOfDzd(r.total!, 20));
+    assert.equal(r.deposit, depositOfDzd(r.total!, 20));
     assert.equal(r.deposit! + r.remaining!, r.total);
     for (const l of r.lines) assert.equal(l.price, l.details.reduce((s, d) => s + d.amount, 0), l.label);
   }
@@ -344,4 +344,14 @@ test("publication du catalogue : réservée à l'admin, versionnée, journalisé
   assert.equal((await db.collection("catalogVersions").get()).size, 2);
   const logs = (await db.collection("auditLogs").where("action", "==", "catalog.publish").get()).docs.map((d) => d.get("after").version).sort();
   assert.deepEqual(logs, [DEFAULT_CATALOG.version, "2026-12-v2"].sort());
+});
+
+test("acompte : au moins 500 DA (minimum BaridiMob), jamais plus que le total", () => {
+  assert.equal(MIN_DEPOSIT_DZD, 500);
+  assert.equal(depositOfDzd(10000, 20), 2000); // 20 % au-dessus du minimum
+  assert.equal(depositOfDzd(2500, 20), 500); // 20 % = 500 pile
+  assert.equal(depositOfDzd(2000, 20), 500); // 20 % = 400 → 500
+  assert.equal(depositOfDzd(300, 20), 300); // total sous 500 → tout le total
+  assert.equal(depositOfDzd(0, 20), 0);
+  assert.equal(depositOfDzd(5000, 0), 0); // catalogue sans acompte
 });

@@ -216,7 +216,7 @@
   import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
   import { collection, doc, getDoc, getDocs, limit, orderBy, query, where, writeBatch, runTransaction, serverTimestamp, deleteDoc, deleteField } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
   import { PAY_ICONS, payMethods, MAX_METHODS } from "../lib/pay.js";
-  import { DEFAULT_CATALOG, assertCatalog, studioFromGrid, gridFromStudio, normalizeDzPhone, percentOfDzd, verifyOrderPricing, whatsappLink, staffWhatsappText, paymentWhatsappText, shortCode, formatRef, fmtDA, algiersLabel, utcMsToAlgiers } from "../lib/studio-core.js";
+  import { DEFAULT_CATALOG, assertCatalog, studioFromGrid, gridFromStudio, normalizeDzPhone, percentOfDzd, depositOfDzd, verifyOrderPricing, whatsappLink, staffWhatsappText, paymentWhatsappText, shortCode, formatRef, fmtDA, algiersLabel, utcMsToAlgiers } from "../lib/studio-core.js";
 
   // Doit être identique à bootstrapEmails() dans firestore.rules.
   const BOOTSTRAP_EMAILS = ["comptppl@gmail.com"];
@@ -414,7 +414,7 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
 
   async function fixQuote(id, o, total) {
     if (!Number.isSafeInteger(total) || total <= 0) throw new Error("Indiquez le prix du devis en dinars entiers.");
-    const deposit = percentOfDzd(total, o.pricing.depositPercent);
+    const deposit = depositOfDzd(total, o.pricing.depositPercent);
     const pricing = { ...o.pricing, status: "priced", total, deposit, remaining: total - deposit, fixedByStaff: true };
     const w = writeBatch(db);
     const auditId = audit(w, "order.quote", "orders", id, { total: null }, { total });

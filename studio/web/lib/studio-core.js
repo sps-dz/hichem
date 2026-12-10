@@ -48,6 +48,12 @@ function percentOfDzd(amount, percent) {
   }
   return Math.floor((amount * percent + 50) / 100);
 }
+var MIN_DEPOSIT_DZD = 500;
+function depositOfDzd(total, percent) {
+  const p = percentOfDzd(total, percent);
+  if (p === 0) return 0;
+  return Math.min(total, Math.max(MIN_DEPOSIT_DZD, p));
+}
 
 // src/lib/time.ts
 var OFFSET_MS = 60 * 60 * 1e3;
@@ -690,7 +696,7 @@ function priceCart(cat, cartIn, now) {
   }
   const discount = bestDiscount(cat, lines, subtotal, orderDate);
   const total = subtotal - (discount?.amount ?? 0);
-  const deposit = percentOfDzd(total, cat.depositPercent);
+  const deposit = depositOfDzd(total, cat.depositPercent);
   return { ...base, status: "priced", discount, total, deposit, remaining: total - deposit };
 }
 
@@ -836,7 +842,7 @@ function assertTrackingUrl(url) {
 function clientWhatsappText(d) {
   const url = assertTrackingUrl(d.trackingUrl);
   const lines = d.pricing.lines.map((l) => `\u2022 ${l.label}${l.price === null ? " (sur devis)" : ` : ${fmtDA(l.price)}`}`);
-  const money = d.pricing.total === null ? "Total : sur devis" : `Total : ${fmtDA(d.pricing.total)} \u2014 acompte ${d.pricing.depositPercent} % : ${fmtDA(d.pricing.deposit)}`;
+  const money = d.pricing.total === null ? "Total : sur devis" : `Total : ${fmtDA(d.pricing.total)} \u2014 acompte ${d.pricing.depositPercent} % (500 DA minimum) : ${fmtDA(d.pricing.deposit)}`;
   return [
     "Bonjour, je viens d'envoyer une demande sur le site du studio.",
     `Demande n\xB0 ${d.code} \u2014 ${d.name}`,
@@ -930,10 +936,12 @@ function algiersLabel(ms) {
 export {
   AppError,
   DEFAULT_CATALOG,
+  MIN_DEPOSIT_DZD,
   algiersLabel,
   assertCatalog,
   buildClientOrder,
   clientWhatsappText,
+  depositOfDzd,
   fmtDA,
   formatRef,
   gridFromStudio,

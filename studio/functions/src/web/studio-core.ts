@@ -8,13 +8,13 @@
  */
 import { AppError } from "../lib/errors";
 import { normalizeDzPhone } from "../lib/phone";
-import { percentOfDzd } from "../lib/money";
+import { MIN_DEPOSIT_DZD, depositOfDzd, percentOfDzd } from "../lib/money";
 import { utcMsToAlgiers } from "../lib/time";
 import { Catalog, DEFAULT_CATALOG, assertCatalog } from "../pricing/catalog";
 import { Pricing, priceCart } from "../pricing/engine";
 import { gridFromStudio, studioFromGrid } from "../pricing/studioGrid";
 
-export { AppError, DEFAULT_CATALOG, assertCatalog, priceCart, gridFromStudio, studioFromGrid, normalizeDzPhone, percentOfDzd, utcMsToAlgiers };
+export { AppError, DEFAULT_CATALOG, assertCatalog, priceCart, gridFromStudio, studioFromGrid, normalizeDzPhone, percentOfDzd, depositOfDzd, MIN_DEPOSIT_DZD, utcMsToAlgiers };
 export type { Catalog, Pricing };
 
 const ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -84,7 +84,7 @@ export function clientWhatsappText(d: { code: string; name: string; pricing: Pri
   const money =
     d.pricing.total === null
       ? "Total : sur devis"
-      : `Total : ${fmtDA(d.pricing.total)} — acompte ${d.pricing.depositPercent} % : ${fmtDA(d.pricing.deposit!)}`;
+      : `Total : ${fmtDA(d.pricing.total)} — acompte ${d.pricing.depositPercent} % (500 DA minimum) : ${fmtDA(d.pricing.deposit!)}`;
   return [
     "Bonjour, je viens d'envoyer une demande sur le site du studio.",
     `Demande n° ${d.code} — ${d.name}`,

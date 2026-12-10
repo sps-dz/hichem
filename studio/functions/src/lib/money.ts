@@ -39,3 +39,16 @@ export function percentOfDzd(amount: number, percent: number): number {
   }
   return Math.floor((amount * percent + 50) / 100);
 }
+
+/** Plus petit montant qu'on peut envoyer par BaridiMob : l'acompte ne descend jamais en dessous. */
+export const MIN_DEPOSIT_DZD = 500;
+
+/**
+ * Acompte d'une commande : le pourcentage du total, mais au moins 500 DA
+ * (minimum d'un envoi BaridiMob) et jamais plus que le total lui-même.
+ */
+export function depositOfDzd(total: number, percent: number): number {
+  const p = percentOfDzd(total, percent);
+  if (p === 0) return 0;
+  return Math.min(total, Math.max(MIN_DEPOSIT_DZD, p));
+}

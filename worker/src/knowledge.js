@@ -29,7 +29,7 @@ La commande du sponsoring se fait sur WhatsApp (bouton du simulateur).
 
 COMMENT ÇA MARCHE (shooting, vidéo, studio)
 1. Le visiteur choisit son service sur le site ; le prix s'affiche avant l'envoi.
-2. Il envoie sa demande, puis verse un ACOMPTE pour bloquer sa place ; l'acompte est déduit du total (rien en plus).
+2. Il envoie sa demande, puis verse un ACOMPTE pour bloquer sa place (20 % du total, 500 DA minimum, car c'est le plus petit envoi possible par BaridiMob) ; l'acompte est déduit du total (rien en plus).
 3. Paiement de l'acompte selon les moyens affichés à l'écran (par exemple BaridiMob ou CCP), puis envoi de la capture sur WhatsApp.
 4. Une page de suivi permet de voir où en est la demande ; l'équipe répond aussi sur WhatsApp.
 
