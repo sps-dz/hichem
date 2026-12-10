@@ -1,0 +1,17 @@
+{
+  "name": "hichem-claude-chat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir dist",
+    "test": "node test/worker.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.19.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1"
+  }
+}

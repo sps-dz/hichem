@@ -1,0 +1,33 @@
+name = "hichem-claude-chat"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Sites autorisés à appeler le chat (séparés par des virgules, sans « / » final).
+# Ajouter ici l'adresse réelle du CRM et celle du site client.
+ALLOWED_ORIGINS = "https://sponsor-test-20c6b.web.app,https://sponsor-test-20c6b.firebaseapp.com,https://sponsorhichem.web.app,https://sponsorhichem.firebaseapp.com,https://sps-dz.github.io,http://localhost:5000,http://127.0.0.1:5500"
+# Emails admin (mêmes que dans le CRM) : accès complet à l'assistant équipe.
+ADMIN_EMAILS = "loupotec@outlook.fr,hichem@sponsor.com"
+# Clé web publique Firebase du CRM (déjà visible dans assets/js/firebase-init.js) : sert à vérifier la connexion admin.
+FIREBASE_API_KEY = "AIzaSyATuFiDT8YMov68euJCMB4Ax1eyBOCGqqc"
+
+# Secrets (jamais dans ce fichier) — à créer avec :
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put TEAM_CODE
+
+# Limite visiteurs : 15 messages par minute et par adresse IP.
+[[ratelimits]]
+name = "VISITOR_LIMITER"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 15
+  period = 60
+
+# Limite équipe : 20 questions par minute et par personne.
+[[ratelimits]]
+name = "TEAM_LIMITER"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 20
+  period = 60
