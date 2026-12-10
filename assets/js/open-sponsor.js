@@ -468,7 +468,30 @@
   window.osGoConfirm = function () { ui.view = 'confirm'; ui.open = null; if (typeof showTab === 'function') showTab('opensponsors'); };
 
   // ------------------------------------------------------------------ 7. affichage
-  var ui = { view: 'list', open: null };
+  var ui = { view: 'list', open: null, q: '', focus: false, caret: null };
+  // Recherche : sans accents ni majuscules, tous les mots doivent être trouvés (client, réf., téléphone, plateforme, statut, compte pub).
+  function norm(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  var STATUS_TXT = { active: 'actif', stopped: 'arrete', closing: 'cloture', closed: 'cloture' };
+  function searchText(s) {
+    var c = client(s.clientId) || {};
+    return norm([c.name, s.clientName, c.readableId, c.phone, c.phone2, PLATFORMS[s.platform], s.platform, STATUS_TXT[s.status], s.adAccountId, s.createdBy].filter(Boolean).join(' '));
+  }
+  function matches(text, q) { var w = norm(q).split(/\s+/).filter(Boolean); return w.every(function (x) { return text.indexOf(x) !== -1; }); }
+  function searchBox(count) {
+    return '<div class="mb-3 relative"><i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>' +
+      '<input id="osSearch" type="search" autocomplete="off" value="' + E(ui.q) + '" oninput="osSearch(this)" onfocus="osSearchFocus(this, true)" onblur="osSearchFocus(this, false)" placeholder="Rechercher un client, une réf., un téléphone, une plateforme…" aria-label="Rechercher dans les sponsors ouverts" class="w-full pl-9 pr-3 py-2.5 border rounded-xl bg-white dark:bg-gray-800 dark:text-white dark:border-gray-600 text-sm">' +
+      '<p id="osSearchInfo" class="text-[11px] text-gray-500 mt-1' + (ui.q ? '' : ' hidden') + '" aria-live="polite"></p></div>';
+  }
+  function applySearch() {
+    var rows = document.querySelectorAll('.os-scope [data-osq]'), shown = 0;
+    for (var i = 0; i < rows.length; i++) { var ok = !ui.q || matches(rows[i].getAttribute('data-osq'), ui.q); rows[i].classList.toggle('hidden', !ok); if (ok) shown++; }
+    var none = document.getElementById('osNoMatch'); if (none) none.classList.toggle('hidden', shown > 0 || !rows.length);
+    var info = document.getElementById('osSearchInfo');
+    if (info) { info.classList.toggle('hidden', !ui.q); info.textContent = ui.q ? shown + ' résultat' + (shown > 1 ? 's' : '') + ' sur ' + rows.length : ''; }
+  }
+  window.osSearch = function (el) { ui.q = String(el.value || ''); ui.caret = [el.selectionStart, el.selectionEnd]; applySearch(); };
+  // Un blur causé par le rafraîchissement (champ retiré de la page) ne compte pas : le focus est rendu après le rendu.
+  window.osSearchFocus = function (el, on) { if (on) { ui.focus = true; return; } setTimeout(function () { if (el.isConnected) ui.focus = false; }, 0); };
   function statusBadge(s) {
     var m = { active: ['Actif', 'bg-green-100 text-green-700'], stopped: ['Arrêté', 'bg-gray-200 text-gray-700'], closing: ['Clôture…', 'bg-gray-200 text-gray-700'], closed: ['Clôturé', 'bg-slate-100 text-slate-600'] }[s.status] || [s.status, 'bg-gray-100'];
     return '<span class="whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded-full ' + m[1] + '">' + E(m[0]) + '</span>';
@@ -493,22 +516,23 @@
   function listHtml() {
     var list = sponsors().slice().sort(function (a, b) { var o = { active: 0, stopped: 1, closing: 2, closed: 3 }; return (o[a.status] - o[b.status]) || num(b.createdAt) - num(a.createdAt); });
     if (!list.length) return '<div class="text-center py-12 text-gray-400"><i class="fas fa-infinity text-4xl mb-3"></i><p class="font-bold">Aucun sponsor ouvert</p><p class="text-sm">Créez-en un depuis « Nouvelle tâche » en choisissant « Ouvert ».</p></div>';
-    return '<div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl border"><table class="w-full text-sm"><thead><tr class="text-left text-gray-500 text-xs"><th class="p-3">Client</th><th class="p-3">Type</th><th class="p-3">Statut</th><th class="p-3 text-right">Budget actuel</th><th class="p-3 text-right">Total dépensé</th><th class="p-3 text-center">Non confirmés</th><th class="p-3"></th></tr></thead><tbody>' +
+    return searchBox() + '<div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl border"><table class="w-full text-sm"><thead><tr class="text-left text-gray-500 text-xs"><th class="p-3">Client</th><th class="p-3">Type</th><th class="p-3">Statut</th><th class="p-3 text-right">Budget actuel</th><th class="p-3 text-right">Total dépensé</th><th class="p-3 text-center">Non confirmés</th><th class="p-3"></th></tr></thead><tbody>' +
       list.map(function (s) {
         var t = totals(s), cb = s.status === 'closed' ? num(s.lastBudgetUsd) : currentBudget(s);
-        return '<tr class="border-t"><td class="p-3 font-bold">' + E((client(s.clientId) || {}).name || s.clientName || 'Client') + '<div class="text-[11px] text-gray-400">' + E(PLATFORMS[s.platform] || '') + ' · depuis le ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : '') + '</div></td>' +
+        return '<tr class="border-t" data-osq="' + E(searchText(s)) + '"><td class="p-3 font-bold">' + E((client(s.clientId) || {}).name || s.clientName || 'Client') + '<div class="text-[11px] text-gray-400">' + E(PLATFORMS[s.platform] || '') + ' · depuis le ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : '') + '</div></td>' +
           '<td class="p-3">' + openBadge + '</td><td class="p-3">' + statusBadge(s) + '</td>' +
           '<td class="p-3 text-right font-mono whitespace-nowrap">' + X.usd(cb) + '<div class="text-[11px] text-gray-400">/ jour</div></td>' +
           '<td class="p-3 text-right font-mono whitespace-nowrap">' + X.usd(t.usd) + '<div class="text-[11px] text-gray-500">' + X.fmt(t.dzd) + '</div></td>' +
           '<td class="p-3 text-center">' + (t.open ? '<span class="font-black text-amber-600">' + t.open + '</span>' : '<span class="text-green-600"><i class="fas fa-check"></i></span>') + '</td>' +
           '<td class="p-3 text-right"><button onclick="osOpen(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-xl border font-bold text-xs">Fiche</button></td></tr>';
-      }).join('') + '</tbody></table></div>';
+      }).join('') + noMatch(7) + '</tbody></table></div>';
   }
+  function noMatch(cols) { return '<tr id="osNoMatch" class="hidden"><td colspan="' + cols + '" class="p-6 text-center text-gray-400"><i class="fas fa-search mr-1"></i>Aucun sponsor ouvert ne correspond à la recherche.</td></tr>'; }
   function dayRowHtml(d, s, editable) {
     var ok = d.status === 'confirme', cls = ok ? 'bg-green-50 os-row-ok' : 'bg-amber-50 os-row-pending';
     var who = ok ? (d.confirmePar === 'auto' ? 'auto' : E(d.confirmePar || '')) + (d.confirmeLe ? ' · ' + E(X.fmtTs(d.confirmeLe)) : '') : '';
     var input = editable ? '<input id="osIn-' + E(d.id) + '" type="number" min="0" step="0.01" inputmode="decimal" value="' + E(d.usd) + '" class="w-24 p-2 border rounded-lg text-right" aria-label="Dépense réelle USD du ' + E(X.fmtDate(d.date)) + '"> <button onclick="osConfirm(\'' + J(d.id) + '\')" class="px-3 py-2 rounded-lg ' + (ok ? 'border' : 'bg-green-600 text-white') + ' font-bold text-xs">' + (ok ? 'Modifier' : 'Confirmer') + '</button>' : '';
-    return '<tr class="border-t ' + cls + '"><td class="p-2 whitespace-nowrap">' + E(X.fmtDate(d.date)) + (s ? '<div class="text-[11px] text-gray-500">' + E((client(s.clientId) || {}).name || s.clientName || '') + '</div>' : '') + '</td>' +
+    return '<tr class="border-t ' + cls + '"' + (s ? ' data-osq="' + E(searchText(s) + ' ' + norm(X.fmtDate(d.date)) + ' ' + d.date) + '"' : '') + '><td class="p-2 whitespace-nowrap">' + E(X.fmtDate(d.date)) + (s ? '<div class="text-[11px] text-gray-500">' + E((client(s.clientId) || {}).name || s.clientName || '') + '</div>' : '') + '</td>' +
       '<td class="p-2 text-right font-mono">' + X.usd(d.estUsd) + '</td><td class="p-2 text-right font-mono">' + X.usd(d.usd) + '</td><td class="p-2 text-right font-mono">' + X.fmt(d.dzd) + '</td>' +
       '<td class="p-2"><span class="text-[11px] font-bold ' + (ok ? 'text-green-700' : 'text-amber-700') + '">' + (ok ? 'Confirmé' : 'Non confirmé') + '</span><div class="text-[10px] text-gray-500">' + who + '</div></td>' +
       '<td class="p-2 text-right whitespace-nowrap">' + input + '</td></tr>';
@@ -542,15 +566,18 @@
     var rows = allPendingActive();
     if (!rows.length) return '<div class="text-center py-12 text-green-600"><i class="fas fa-circle-check text-4xl mb-3"></i><p class="font-bold">Toutes les dépenses sont confirmées</p></div>';
     return '<p class="text-sm text-gray-600 mb-3">Saisissez la dépense réelle de chaque jour (montant affiché = budget estimé). Seule la différence est reportée sur la dette du client.</p>' +
-      '<div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl border"><table class="w-full text-sm">' + dayHead + '<tbody>' + rows.map(function (r) { return dayRowHtml(r.d, r.s, !ro()); }).join('') + '</tbody></table></div>';
+      searchBox() + '<div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl border"><table class="w-full text-sm">' + dayHead + '<tbody>' + rows.map(function (r) { return dayRowHtml(r.d, r.s, !ro()); }).join('') + noMatch(6) + '</tbody></table></div>';
   }
   function render(c) {
     var body = ui.view === 'detail' ? detailHtml(sponsor(ui.open)) : ui.view === 'confirm' ? confirmHtml() : listHtml();
     c.innerHTML = '<div class="os-scope">' + head(ui.view === 'confirm' ? 'Confirmer les dépenses' : 'Sponsors ouverts', 'Budget quotidien en USD, sans date de fin. Les lignes de la veille sont créées automatiquement à l\'ouverture du CRM.') + warnHtml() + body + '</div>';
-    if (ui.view === 'confirm') { var y = allPendingActive().filter(function (r) { return r.d.date === yesterday(); })[0]; if (y) { var el = document.getElementById('osIn-' + y.d.id); if (el && window.innerWidth >= 768) el.focus({ preventScroll: true }); } }
+    applySearch();
+    var sb = document.getElementById('osSearch');
+    if (ui.focus && sb) { sb.focus({ preventScroll: true }); try { if (ui.caret) sb.setSelectionRange(ui.caret[0], ui.caret[1]); } catch (e) {} return; }
+    if (ui.view === 'confirm' && !ui.q) { var y = allPendingActive().filter(function (r) { return r.d.date === yesterday(); })[0]; if (y) { var el = document.getElementById('osIn-' + y.d.id); if (el && window.innerWidth >= 768) el.focus({ preventScroll: true }); } }
   }
-  window.osView = function (v) { ui.view = v; ui.open = null; X.rerender(); };
-  window.osOpen = function (id) { ui.view = 'detail'; ui.open = id; X.rerender(); };
+  window.osView = function (v) { ui.view = v; ui.open = null; ui.focus = false; X.rerender(); };
+  window.osOpen = function (id) { ui.view = 'detail'; ui.open = id; ui.focus = false; X.rerender(); };
   async function act(fn, ok) { try { await fn(); if (ok) X.toast(ok, 'success'); } catch (e) { X.toast(String(e && e.message || e), 'error'); } X.rerender(); }
   window.osConfirm = function (id) { var el = document.getElementById('osIn-' + id); act(function () { return OS.confirmDay(id, el ? el.value : ''); }, 'Dépense confirmée'); };
   window.osBudget = function (sid) { var el = document.getElementById('osNewBudget'); act(function () { return OS.changeBudget(sid, el ? el.value : ''); }, 'Budget modifié à partir de demain'); };
