@@ -36,7 +36,15 @@ Ce petit serveur garde la **clé API Anthropic**. Le site et le CRM l'appellent,
    - `assets/js/claude-chat-crm.js` (CRM) ;
    - `studio/web/lib/claude-chat-site.js` (site), puis `firebase deploy --only hosting` depuis `studio/`.
 
-Tant que `CHAT_URL` est vide, la bulle de chat n'apparaît pas.
+Tant que `CHAT_URL` est vide, la bulle de chat n'apparaît pas. Après avoir rempli `CHAT_URL` :
+- passez `claude-chat-crm.js?v=1` en `?v=2` dans `index.html` ;
+- augmentez le numéro de cache dans `sw.js` (`v26` → `v27`).
+
+8. **Premier test réel** (juste après le déploiement) :
+   - posez une question sur le site, en visiteur ;
+   - posez une question dans le CRM, connecté en admin.
+
+   Si la question admin renvoie « Demande refusée par le service (400) », retirez `betas` et `fallbacks: "default"` dans `src/index.js` (repli automatique en cas de refus), puis redéployez. Ces deux options n'ont pas pu être vérifiées sans vraie clé.
 
 ## Mettre à jour les réponses des visiteurs
 Modifiez `src/knowledge.js` (offres, prix, FAQ), puis lancez `npx wrangler deploy`. N'y mettez jamais de données internes.
