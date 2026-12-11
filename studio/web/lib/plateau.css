@@ -309,3 +309,19 @@ body.plateau .g-hero::before { content: ""; position: absolute; z-index: -1; ins
 .sendsum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--bg-alt); }
 .sendsum b { color: var(--red); font-size: 18px; }
 .plateau button.link.addmore { display: inline-block; margin-top: 10px; color: var(--blue); font-weight: 700; text-decoration: none; min-height: 40px; }
+
+/* Offre demi-journée / journée entière : bien en vue au-dessus du calendrier. */
+.plateau .offer { margin: 14px 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--red-soft); border: 1.5px solid var(--red); }
+.plateau .offer-h { margin: 0 0 10px; font-family: var(--display); font-weight: 800; font-size: 17px; color: var(--red); }
+.plateau .offer-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.plateau .offer-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #fff; box-shadow: var(--sh1); }
+.plateau .offer-pct { flex: none; font-family: var(--display); font-size: 30px; line-height: 1; font-weight: 800; color: #fff; background: var(--red); border-radius: 10px; padding: 8px 10px; white-space: nowrap; }
+.plateau .offer-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plateau .offer-txt b { font-size: 16px; color: var(--ink); }
+.plateau .offer-txt span { font-size: 14px; color: var(--mute); }
+.plateau .offer-note { margin: 10px 0 0; font-size: 13px; color: var(--mute); }
+.plateau .detail.disc span { color: var(--wa); font-weight: 700; }
+.plateau .rangebox .disc-on, .plateau .rangebox .disc-next { display: block; margin-top: 6px; font-weight: 700; font-size: 14px; }
+.plateau .rangebox .disc-on { color: var(--wa); }
+.plateau .rangebox .disc-next { color: var(--red); }
+@media (max-width: 600px) { .plateau .offer-pct { font-size: 24px; } .plateau .offer-h { font-size: 16px; } }

@@ -70,15 +70,15 @@ test("arrondi : au dinar le plus proche, 0,5 vers le haut, sans flottant", () =>
   assert.throws(() => divRound(-1, 2));
 });
 
-test("location studio : forfait de chaque tranche touchée, tranches à bloquer, limites horaires", () => {
+test("location studio : prix à l'heure, tranches à bloquer, limites horaires", () => {
   const c = clone();
   const r = price(c, [studio("2026-12-12", "14:00", 120)]);
   assert.equal(r.lines[0].price, 8000);
   assert.deepEqual(r.lines[0].slotKeys, ["2026-12-12_1400", "2026-12-12_1430", "2026-12-12_1500", "2026-12-12_1530"]);
   assert.deepEqual(r.lines[0].booking, { date: "2026-12-12", start: "14:00", end: "16:00", durationMinutes: 120 });
-  // 17h30–19h touche les tranches 17h–18h et 18h–19h : deux forfaits entiers.
-  assert.equal(price(c, [studio("2026-12-12", "17:30", 90)]).lines[0].price, 8000); // finit pile à 19:00
-  assert.equal(price(c, [studio("2026-12-06", "09:00", 600)]).lines[0].price, 40000); // journée complète
+  // 17h30–19h : 1 h 30 à 4 000 DA/h, rien de plus.
+  assert.equal(price(c, [studio("2026-12-12", "17:30", 90)]).lines[0].price, 6000); // finit pile à 19:00
+  assert.equal(price(c, [studio("2026-12-06", "09:00", 600)]).lines[0].price, 34000); // 10 h = 40 000 − 15 % (journée entière)
 
   throwsMsg(() => price(c, [studio("2026-12-11", "10:00", 60)]), /fermé/); // vendredi
   throwsMsg(() => price(c, [studio("2026-12-12", "18:30", 60)]), /Horaires/); // déborde après 19:00
@@ -91,7 +91,7 @@ test("location studio : forfait de chaque tranche touchée, tranches à bloquer,
   throwsMsg(() => price(c, [studio("2026-12-12", "25:00", 60)]), /Heure/);
 });
 
-test("location studio : forfait par tranche, une tranche entamée est due en entier", () => {
+test("location studio : prix à l'heure compté à la minute, remises demi-journée (−7 %) et journée entière (−15 %)", () => {
   const c = clone();
   c.studio.periods = [
     { days: [0, 1, 2, 3, 4, 6], from: "09:00", to: "13:00", price: 3000 },
@@ -102,17 +102,30 @@ test("location studio : forfait par tranche, une tranche entamée est due en ent
   const r = price(c, [studio("2026-12-12", "12:00", 120)]);
   assert.equal(r.lines[0].price, 3000 + 5000);
   assert.deepEqual(r.lines[0].details, [
-    { label: "Tranche 09:00–13:00 · forfait 3 000 DA", amount: 3000 },
-    { label: "Tranche 13:00–19:00 · forfait 5 000 DA", amount: 5000 },
+    { label: "Studio 12:00–13:00 · 1 h × 3 000 DA/h", amount: 3000 },
+    { label: "Studio 13:00–14:00 · 1 h × 5 000 DA/h", amount: 5000 },
   ]);
-  // 30 min de chaque côté : les deux forfaits entiers.
-  assert.equal(price(c, [studio("2026-12-12", "12:30", 60)]).lines[0].price, 3000 + 5000);
-  // Dans une seule tranche, la durée ne change pas le prix.
+  // 30 min de chaque côté : une demi-heure à chaque prix.
+  assert.equal(price(c, [studio("2026-12-12", "12:30", 60)]).lines[0].price, 1500 + 2500);
+  // La durée compte : 1 h, 3 h, 3 h 30 sans remise.
   assert.equal(price(c, [studio("2026-12-12", "09:00", 60)]).lines[0].price, 3000);
-  assert.equal(price(c, [studio("2026-12-12", "09:00", 240)]).lines[0].price, 3000);
-  assert.equal(price(c, [studio("2026-12-12", "13:00", 360)]).lines[0].price, 5000);
-  // Journée entière : la somme des forfaits.
-  assert.equal(price(c, [studio("2026-12-12", "09:00", 600)]).lines[0].price, 8000);
+  assert.equal(price(c, [studio("2026-12-12", "09:00", 180)]).lines[0].price, 9000);
+  assert.equal(price(c, [studio("2026-12-12", "09:00", 210)]).lines[0].price, 10500);
+  // Demi-journée dès 4 h : −7 %, ligne de remise visible.
+  const half = price(c, [studio("2026-12-12", "09:00", 240)]).lines[0];
+  assert.equal(half.price, 12000 - 840);
+  assert.deepEqual(half.details.at(-1), { label: "Remise demi-journée (−7 %)", amount: -840 });
+  // Journée entière dès 8 h : −15 % (pas de cumul avec les 7 %).
+  const day = price(c, [studio("2026-12-12", "09:00", 600)]).lines[0];
+  assert.equal(day.price, 42000 - 6300);
+  assert.deepEqual(day.details.at(-1), { label: "Remise journée entière (−15 %)", amount: -6300 });
+  // Remises réglables ; liste vide = aucune remise.
+  c.studio.durationDiscounts = [];
+  assert.equal(price(c, [studio("2026-12-12", "09:00", 600)]).lines[0].price, 42000);
+  c.studio.durationDiscounts = [{ minMinutes: 300, percent: 10, label: "Demi-journée" }];
+  assert.equal(price(c, [studio("2026-12-12", "09:00", 300)]).lines[0].price, 17000 - 1700);
+  assert.throws(() => assertCatalog({ ...c, studio: { ...c.studio, durationDiscounts: [{ minMinutes: 480, percent: 15, label: "J" }, { minMinutes: 240, percent: 7, label: "D" }] } }), /ordre croissant/);
+  assert.throws(() => assertCatalog({ ...c, studio: { ...c.studio, durationDiscounts: [{ minMinutes: 240, percent: 95, label: "D" }] } }), /pourcentage/);
   // Trou dans les tarifs : refusé plutôt que facturé faux.
   c.studio.periods = [{ days: [0, 1, 2, 3, 4, 6], from: "09:00", to: "12:00", price: 3000 }];
   throwsMsg(() => price(c, [studio("2026-12-12", "11:00", 120)]), /pas de tarif/);
@@ -130,7 +143,7 @@ test("location studio : dates spéciales (fermeture, majoration, tarif du jour) 
   assert.equal(price(c, [studio("2026-12-12", "14:00", 120)]).lines[0].price, 9600);
   assert.equal(price(c, [studio("2026-12-13", "14:00", 120)]).lines[0].price, 12000);
   throwsMsg(() => price(c, [studio("2026-12-14", "14:00", 120)]), /fermé/);
-  assert.equal(price(c, [studio("2026-12-15", "14:00", 90)]).lines[0].price, 6000); // 2 tranches × 3 000
+  assert.equal(price(c, [studio("2026-12-15", "14:00", 90)]).lines[0].price, 4500); // 1 h 30 × 3 000 DA/h
   // Avec un prix minimum de 5 000 DA, une tranche à −25 % (3 000) remonte à 5 000.
   c.studio.minPrice = 5000;
   const r = price(c, [studio("2026-12-15", "14:00", 60)]);
@@ -329,8 +342,8 @@ test("publication du catalogue : réservée à l'admin, versionnée, journalisé
   await expectCode(seedDefaultCatalog(deps, admin), "already-exists");
 
   const q = await quote(db, { cart: [studio("2026-12-12", "14:00", 120)] }, T0);
-  assert.equal(q.total, 3000); // samedi 14h–16h : dans la tranche 12h–17h, forfait 3 000 DA
-  assert.equal(q.deposit, 600);
+  assert.equal(q.total, 6000); // samedi 14h–16h : 2 h × 3 000 DA/h
+  assert.equal(q.deposit, 1200);
 
   const next = clone();
   next.version = "2026-12-v2";

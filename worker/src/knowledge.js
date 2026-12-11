@@ -14,7 +14,7 @@ STYLE
 SERVICES
 - Sponsoring (publicité payante) Facebook / Instagram, et bientôt TikTok.
 - Shooting produit (photos), vidéo créative, montage vidéo, publicité.
-- Location du studio.
+- Location du studio, au prix à l'heure (selon le jour et l'heure) : −7 % pour une demi-journée (dès 4 h) et −15 % pour une journée entière (dès 8 h), appliqués tout seuls.
 Le prix exact des shootings, vidéos, montages et de la location du studio se calcule directement sur le site, au dinar près, avant d'envoyer la demande.
 
 SPONSORING FACEBOOK / INSTAGRAM (estimation des vues, prix finaux en DA)

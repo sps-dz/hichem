@@ -11,9 +11,10 @@ import { normalizeDzPhone } from "../lib/phone";
 import { MIN_DEPOSIT_DZD, depositOfDzd, percentOfDzd } from "../lib/money";
 import { utcMsToAlgiers } from "../lib/time";
 import { Catalog, DEFAULT_CATALOG, assertCatalog } from "../pricing/catalog";
-import { Pricing, priceCart } from "../pricing/engine";
+import { Pricing, durationDiscountFor, priceCart, studioDurationDiscounts } from "../pricing/engine";
 import { gridFromStudio, studioFromGrid } from "../pricing/studioGrid";
 
+export { durationDiscountFor, studioDurationDiscounts };
 export { AppError, DEFAULT_CATALOG, assertCatalog, priceCart, gridFromStudio, studioFromGrid, normalizeDzPhone, percentOfDzd, depositOfDzd, MIN_DEPOSIT_DZD, utcMsToAlgiers };
 export type { Catalog, Pricing };
 

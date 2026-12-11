@@ -3,7 +3,8 @@
  * depuis le tableau de bord en phase 9), jamais du code du site client.
  *
  * DEFAULT_CATALOG contient des tarifs PROVISOIRES : location studio fixée par
- * l'admin le 25/11/2026 (forfait par tranche horaire selon le jour),
+ * l'admin le 25/11/2026, prix À L'HEURE selon le jour et l'heure depuis le
+ * 11/12/2026 (remise demi-journée / journée entière),
  * autres services réglés le 20/11/2026 sur la moyenne du marché algérien.
  * Tout se modifie depuis la page d'administration, sans toucher au code.
  */
@@ -19,15 +20,28 @@ export interface StudioPeriod {
   days: number[];
   from: string; // HH:MM
   to: string; // HH:MM (exclu)
-  price: number; // DA, forfait de la tranche entière
+  price: number; // DA par heure (compté à la minute près)
 }
+
+/** Remise selon la durée réservée : la plus forte atteinte s'applique (pas de cumul). */
+export interface DurationDiscount {
+  minMinutes: number;
+  percent: number;
+  label: string;
+}
+
+/** Par défaut : −7 % dès 4 h (demi-journée), −15 % dès 8 h (journée entière). */
+export const DEFAULT_DURATION_DISCOUNTS: DurationDiscount[] = [
+  { minMinutes: 240, percent: 7, label: "Demi-journée" },
+  { minMinutes: 480, percent: 15, label: "Journée entière" },
+];
 
 export interface SpecialDate {
   date: string; // AAAA-MM-JJ
   kind: "closed" | "adjust" | "override";
   /** adjust : pourcentage entier, +20 = majoration de 20 %, -10 = remise de 10 %. */
   percent?: number;
-  /** override : forfait qui remplace celui de chaque tranche ce jour-là. */
+  /** override : prix par heure qui remplace celui de la grille ce jour-là. */
   price?: number;
   label?: string;
 }
@@ -44,6 +58,8 @@ export interface StudioConfig {
   /** Options ajoutées une fois par réservation (ex. iPhone 15 Pro Max). */
   addons: Addon[];
   minPrice: number;
+  /** Remises demi-journée / journée entière ; absent = DEFAULT_DURATION_DISCOUNTS. */
+  durationDiscounts?: DurationDiscount[];
 }
 
 export interface ProductPackage {
@@ -162,7 +178,7 @@ export const DEFAULT_CATALOG: Catalog = {
   provisional: true,
   studio: {
     enabled: true,
-    // Tous les jours 8 h – 22 h ; FORFAIT par tranche selon le jour (tranche touchée = due en entier).
+    // Tous les jours 8 h – 22 h ; PRIX PAR HEURE selon le jour et l'heure.
     openingHours: { "0": OPEN, "1": OPEN, "2": OPEN, "3": OPEN, "4": OPEN, "5": OPEN, "6": OPEN },
     periods: [
       { days: SUN_WED, from: "08:00", to: "12:00", price: 1500 },
@@ -188,6 +204,7 @@ export const DEFAULT_CATALOG: Catalog = {
       { id: "montage", name: "Montage après la séance", price: 3500, description: "Une vidéo montée jusqu'à 1 min, 2 révisions incluses." },
     ],
     minPrice: 0,
+    durationDiscounts: DEFAULT_DURATION_DISCOUNTS.map((d) => ({ ...d })),
   },
   product: {
     enabled: true,
@@ -287,6 +304,23 @@ function addons(v: unknown, field: string, allowHourly = false): Addon[] {
  * période qui se chevauche, horaire incohérent : un catalogue publié est
  * toujours calculable sans erreur.
  */
+/** Remises par durée : au plus 4, durées croissantes, pourcentages entre 1 et 90. */
+export function assertDurationDiscounts(v: unknown): DurationDiscount[] {
+  if (v === undefined || v === null) return DEFAULT_DURATION_DISCOUNTS.map((d) => ({ ...d }));
+  if (!Array.isArray(v) || v.length > 4) invalid("Remises par durée invalides.");
+  const out = v.map((d, i) => {
+    if (!isObj(d)) invalid(`Remise ${i + 1} invalide.`);
+    const minMinutes = intIn(d.minMinutes, `Remise ${i + 1} : durée`, 30, 1440);
+    const percent = intIn(d.percent, `Remise ${i + 1} : pourcentage`, 1, 90);
+    const label = text(d.label, `Remise ${i + 1} : nom`, 40);
+    return { minMinutes, percent, label };
+  });
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].minMinutes <= out[i - 1].minMinutes) invalid("Remises par durée : mettez les durées dans l'ordre croissant.");
+  }
+  return out;
+}
+
 export function assertCatalog(c: unknown): Catalog {
   if (!isObj(c)) invalid("Catalogue invalide.");
   const version = text(c.version, "version", 60);
@@ -358,6 +392,7 @@ export function assertCatalog(c: unknown): Catalog {
     specialDates,
     addons: addons(s.addons ?? [], "studio.addons", true),
     minPrice: assertDzd(s.minPrice, "studio.minPrice"),
+    ...(s.durationDiscounts === undefined ? {} : { durationDiscounts: assertDurationDiscounts(s.durationDiscounts) }),
   };
 
   // Shooting produit

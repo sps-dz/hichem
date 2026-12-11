@@ -10,7 +10,21 @@
 import { invalid } from "../lib/errors";
 import { assertDzd, depositOfDzd } from "../lib/money";
 import { algiersToUtcMs, assertHm, assertYmd, slotKeysFor, utcMsToAlgiers } from "../lib/time";
-import { Addon, Catalog, ServiceId, StudioPeriod } from "./catalog";
+import { Addon, Catalog, DEFAULT_DURATION_DISCOUNTS, DurationDiscount, ServiceId, StudioConfig, StudioPeriod } from "./catalog";
+
+/** Remises par durée du studio (catalogue ancien sans le champ = remises par défaut). */
+export function studioDurationDiscounts(cfg: Pick<StudioConfig, "durationDiscounts">): DurationDiscount[] {
+  return Array.isArray(cfg.durationDiscounts) ? cfg.durationDiscounts : DEFAULT_DURATION_DISCOUNTS;
+}
+
+/** Remise atteinte pour une durée (la plus forte), ou null. */
+export function durationDiscountFor(cfg: Pick<StudioConfig, "durationDiscounts">, minutes: number): DurationDiscount | null {
+  let best: DurationDiscount | null = null;
+  for (const d of studioDurationDiscounts(cfg)) if (minutes >= d.minMinutes && (!best || d.percent > best.percent)) best = d;
+  return best;
+}
+
+const hoursText = (m: number) => (m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m / 60} h`);
 
 /** a / b arrondi au plus proche, 0,5 vers le haut (entiers positifs). */
 export function divRound(a: number, b: number): number {
@@ -141,9 +155,9 @@ function priceStudio(cat: Catalog, raw: Record<string, unknown>, now: number, id
   }
   if (algiersToUtcMs(date, start) <= now) invalid("Ce créneau est déjà passé.");
 
-  // Forfait par tranche : chaque tranche touchée par la réservation est due en
-  // entier, même si elle n'est utilisée qu'en partie (16h–18h = tranche
-  // 12h–17h + tranche 17h–22h).
+  // Prix À L'HEURE, compté à la minute : chaque période de la grille donne son
+  // prix horaire au temps réservé qui tombe dedans (16h–18h un dimanche =
+  // 1 h à 2 000 DA/h + 1 h à 2 500 DA/h).
   const periods = cfg.periods.filter((p: StudioPeriod) => p.days.includes(dow)).sort((a, b) => minutesOf(a.from) - minutesOf(b.from));
   const details: PriceDetail[] = [];
   let covered = 0;
@@ -153,8 +167,9 @@ function priceStudio(cat: Catalog, raw: Record<string, unknown>, now: number, id
     const b = Math.min(endMin, minutesOf(p.to));
     if (b <= a) continue;
     covered += b - a;
-    let amount = special?.kind === "override" ? special.price! : p.price;
-    let label = `Tranche ${p.from}–${p.to} · forfait ${fmt(amount)}`;
+    const rate = special?.kind === "override" ? special.price! : p.price;
+    let amount = divRound(rate * (b - a), 60);
+    let label = `Studio ${hmOf(a)}–${hmOf(b)} · ${hoursText(b - a)} × ${fmt(rate)}/h`;
     if (special?.kind === "adjust") {
       amount = divRound(amount * (100 + special.percent!), 100);
       label += ` · ${special.percent! > 0 ? "+" : ""}${special.percent} % (${special.label ?? "date spéciale"})`;
@@ -165,6 +180,13 @@ function priceStudio(cat: Catalog, raw: Record<string, unknown>, now: number, id
     price += amount;
   }
   if (covered !== duration) invalid("Une partie de ce créneau n'a pas de tarif : contactez le studio.", { date, start });
+  // Remise demi-journée / journée entière, sur la location seule (pas sur les options).
+  const disc = durationDiscountFor(cfg, duration);
+  if (disc && price > 0) {
+    const off = divRound(price * disc.percent, 100);
+    details.push({ label: `Remise ${disc.label.toLowerCase()} (−${disc.percent} %)`, amount: -off });
+    price -= off;
+  }
   price += addonsTotal(raw.addons, cfg.addons ?? [], details, duration);
 
   const min = applyMin(price, cfg.minPrice, details);

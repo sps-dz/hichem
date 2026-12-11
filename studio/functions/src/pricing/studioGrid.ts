@@ -1,7 +1,7 @@
 /**
  * Grille de tarifs du studio telle que l'admin la voit : des tranches horaires
  * en colonnes (08h–12h, 12h–17h, 17h–22h…), les 7 jours en lignes, et dans
- * chaque case le FORFAIT de la tranche entière (vide = fermé sur cette tranche).
+ * chaque case le PRIX PAR HEURE sur cette tranche (vide = fermé sur cette tranche).
  *
  * La page d'administration envoie cette grille ; le serveur la convertit en
  * périodes de catalogue, la vérifie, et publie une nouvelle version. Aucun
@@ -10,17 +10,19 @@
 import { invalid } from "../lib/errors";
 import { assertDzd } from "../lib/money";
 import { assertHm } from "../lib/time";
-import { Addon, StudioConfig, StudioPeriod } from "./catalog";
+import { Addon, DEFAULT_DURATION_DISCOUNTS, DurationDiscount, StudioConfig, StudioPeriod, assertDurationDiscounts } from "./catalog";
 
 export interface StudioGrid {
   bands: { from: string; to: string }[];
-  /** rates[jour 0=dimanche … 6=samedi][tranche] = forfait de la tranche, ou null (fermé). */
+  /** rates[jour 0=dimanche … 6=samedi][tranche] = prix par heure, ou null (fermé). */
   rates: (number | null)[][];
   addons: { id?: string; name: string; price: number; unit?: "booking" | "hour"; description?: string }[];
   minMinutes: number;
   stepMinutes: number;
   bufferMinutes: number;
   minPrice: number;
+  /** Remises demi-journée / journée entière (absent = garder celles du catalogue). */
+  durationDiscounts?: DurationDiscount[];
 }
 
 const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -128,6 +130,9 @@ export function studioFromGrid(gridIn: unknown, base: StudioConfig): StudioConfi
     specialDates: base.specialDates,
     addons,
     minPrice: assertDzd(g.minPrice, "Prix minimum"),
+    durationDiscounts: g.durationDiscounts === undefined
+      ? (base.durationDiscounts ?? DEFAULT_DURATION_DISCOUNTS).map((d) => ({ ...d }))
+      : assertDurationDiscounts(g.durationDiscounts),
   };
 }
 
@@ -146,5 +151,6 @@ export function gridFromStudio(s: StudioConfig): StudioGrid {
     stepMinutes: s.stepMinutes,
     bufferMinutes: s.bufferMinutes,
     minPrice: s.minPrice,
+    durationDiscounts: (s.durationDiscounts ?? DEFAULT_DURATION_DISCOUNTS).map((d) => ({ ...d })),
   };
 }

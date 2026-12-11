@@ -109,6 +109,10 @@ function slotKeysFor(range) {
 
 // src/pricing/catalog.ts
 var SERVICE_IDS = ["studio", "product", "video", "editing", "ad"];
+var DEFAULT_DURATION_DISCOUNTS = [
+  { minMinutes: 240, percent: 7, label: "Demi-journ\xE9e" },
+  { minMinutes: 480, percent: 15, label: "Journ\xE9e enti\xE8re" }
+];
 var OPEN = { open: "08:00", close: "22:00" };
 var SUN_WED = [0, 1, 2, 3];
 var THU = [4];
@@ -120,7 +124,7 @@ var DEFAULT_CATALOG = {
   provisional: true,
   studio: {
     enabled: true,
-    // Tous les jours 8 h – 22 h ; FORFAIT par tranche selon le jour (tranche touchée = due en entier).
+    // Tous les jours 8 h – 22 h ; PRIX PAR HEURE selon le jour et l'heure.
     openingHours: { "0": OPEN, "1": OPEN, "2": OPEN, "3": OPEN, "4": OPEN, "5": OPEN, "6": OPEN },
     periods: [
       { days: SUN_WED, from: "08:00", to: "12:00", price: 1500 },
@@ -145,7 +149,8 @@ var DEFAULT_CATALOG = {
       { id: "voixoff", name: "Voix off", price: 2e3, description: "Enregistrement d'une voix off pour votre vid\xE9o." },
       { id: "montage", name: "Montage apr\xE8s la s\xE9ance", price: 3500, description: "Une vid\xE9o mont\xE9e jusqu'\xE0 1 min, 2 r\xE9visions incluses." }
     ],
-    minPrice: 0
+    minPrice: 0,
+    durationDiscounts: DEFAULT_DURATION_DISCOUNTS.map((d) => ({ ...d }))
   },
   product: {
     enabled: true,
@@ -232,6 +237,21 @@ function addons(v, field, allowHourly = false) {
   }
   return out;
 }
+function assertDurationDiscounts(v) {
+  if (v === void 0 || v === null) return DEFAULT_DURATION_DISCOUNTS.map((d) => ({ ...d }));
+  if (!Array.isArray(v) || v.length > 4) invalid("Remises par dur\xE9e invalides.");
+  const out = v.map((d, i) => {
+    if (!isObj(d)) invalid(`Remise ${i + 1} invalide.`);
+    const minMinutes = intIn(d.minMinutes, `Remise ${i + 1} : dur\xE9e`, 30, 1440);
+    const percent = intIn(d.percent, `Remise ${i + 1} : pourcentage`, 1, 90);
+    const label = text(d.label, `Remise ${i + 1} : nom`, 40);
+    return { minMinutes, percent, label };
+  });
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].minMinutes <= out[i - 1].minMinutes) invalid("Remises par dur\xE9e : mettez les dur\xE9es dans l'ordre croissant.");
+  }
+  return out;
+}
 function assertCatalog(c) {
   if (!isObj(c)) invalid("Catalogue invalide.");
   const version = text(c.version, "version", 60);
@@ -299,7 +319,8 @@ function assertCatalog(c) {
     bufferMinutes,
     specialDates,
     addons: addons(s.addons ?? [], "studio.addons", true),
-    minPrice: assertDzd(s.minPrice, "studio.minPrice")
+    minPrice: assertDzd(s.minPrice, "studio.minPrice"),
+    ...s.durationDiscounts === void 0 ? {} : { durationDiscounts: assertDurationDiscounts(s.durationDiscounts) }
   };
   const p = c.product;
   if (!isObj(p) || !Array.isArray(p.packages) || p.packages.length > 30) invalid("product invalide.");
@@ -399,6 +420,15 @@ function assertCatalog(c) {
 }
 
 // src/pricing/engine.ts
+function studioDurationDiscounts(cfg) {
+  return Array.isArray(cfg.durationDiscounts) ? cfg.durationDiscounts : DEFAULT_DURATION_DISCOUNTS;
+}
+function durationDiscountFor(cfg, minutes) {
+  let best = null;
+  for (const d of studioDurationDiscounts(cfg)) if (minutes >= d.minMinutes && (!best || d.percent > best.percent)) best = d;
+  return best;
+}
+var hoursText = (m) => m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m / 60} h`;
 function divRound(a, b) {
   if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 0 || b <= 0) invalid("Calcul hors limites.");
   return Math.floor((2 * a + b) / (2 * b));
@@ -474,8 +504,9 @@ function priceStudio(cat, raw, now, id) {
     const b = Math.min(endMin, minutesOf2(p.to));
     if (b <= a) continue;
     covered += b - a;
-    let amount = special?.kind === "override" ? special.price : p.price;
-    let label = `Tranche ${p.from}\u2013${p.to} \xB7 forfait ${fmt(amount)}`;
+    const rate = special?.kind === "override" ? special.price : p.price;
+    let amount = divRound(rate * (b - a), 60);
+    let label = `Studio ${hmOf(a)}\u2013${hmOf(b)} \xB7 ${hoursText(b - a)} \xD7 ${fmt(rate)}/h`;
     if (special?.kind === "adjust") {
       amount = divRound(amount * (100 + special.percent), 100);
       label += ` \xB7 ${special.percent > 0 ? "+" : ""}${special.percent} % (${special.label ?? "date sp\xE9ciale"})`;
@@ -486,6 +517,12 @@ function priceStudio(cat, raw, now, id) {
     price += amount;
   }
   if (covered !== duration) invalid("Une partie de ce cr\xE9neau n'a pas de tarif : contactez le studio.", { date, start });
+  const disc = durationDiscountFor(cfg, duration);
+  if (disc && price > 0) {
+    const off = divRound(price * disc.percent, 100);
+    details.push({ label: `Remise ${disc.label.toLowerCase()} (\u2212${disc.percent} %)`, amount: -off });
+    price -= off;
+  }
   price += addonsTotal(raw.addons, cfg.addons ?? [], details, duration);
   const min = applyMin(price, cfg.minPrice, details);
   return {
@@ -788,7 +825,8 @@ function studioFromGrid(gridIn, base) {
     bufferMinutes: int(g.bufferMinutes, "Temps entre deux r\xE9servations"),
     specialDates: base.specialDates,
     addons: addons2,
-    minPrice: assertDzd(g.minPrice, "Prix minimum")
+    minPrice: assertDzd(g.minPrice, "Prix minimum"),
+    durationDiscounts: g.durationDiscounts === void 0 ? (base.durationDiscounts ?? DEFAULT_DURATION_DISCOUNTS).map((d) => ({ ...d })) : assertDurationDiscounts(g.durationDiscounts)
   };
 }
 function gridFromStudio(s) {
@@ -805,7 +843,8 @@ function gridFromStudio(s) {
     minMinutes: s.minMinutes,
     stepMinutes: s.stepMinutes,
     bufferMinutes: s.bufferMinutes,
-    minPrice: s.minPrice
+    minPrice: s.minPrice,
+    durationDiscounts: (s.durationDiscounts ?? DEFAULT_DURATION_DISCOUNTS).map((d) => ({ ...d }))
   };
 }
 
@@ -942,6 +981,7 @@ export {
   buildClientOrder,
   clientWhatsappText,
   depositOfDzd,
+  durationDiscountFor,
   fmtDA,
   formatRef,
   gridFromStudio,
@@ -953,6 +993,7 @@ export {
   shortCode,
   slotsByDay,
   staffWhatsappText,
+  studioDurationDiscounts,
   studioFromGrid,
   utcMsToAlgiers,
   verifyOrderPricing,

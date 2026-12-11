@@ -15,7 +15,7 @@ const DAY = { dim: "2026-12-06", lun: "2026-12-07", mar: "2026-12-08", mer: "202
 const studioLine = (date: string, start: string, durationMinutes: number, addons?: string[]) => ({ service: "studio", date, start, durationMinutes, ...(addons ? { addons } : {}) });
 const p = (c: Catalog, line: Record<string, unknown>) => priceCart(c, [line], NOW).lines[0];
 
-// Le tableau envoyé par l'admin le 25/11/2026 : forfait de chaque tranche, selon le jour.
+// Le tableau de l'admin : prix PAR HEURE sur chaque tranche, selon le jour (depuis le 11/12/2026).
 const TABLE: Record<string, [number, number, number]> = {
   dim: [1500, 2000, 2500],
   lun: [1500, 2000, 2500],
@@ -26,7 +26,7 @@ const TABLE: Record<string, [number, number, number]> = {
   sam: [2500, 3000, 3500],
 };
 
-test("tarifs du 25/11 : chaque jour et chaque tranche, 1 h = le forfait de la tranche", () => {
+test("tarifs : chaque jour et chaque tranche, 1 h = le prix horaire de la tranche", () => {
   const c = cat();
   for (const [day, [morning, afternoon, evening]] of Object.entries(TABLE)) {
     const date = DAY[day as keyof typeof DAY];
@@ -39,30 +39,36 @@ test("tarifs du 25/11 : chaque jour et chaque tranche, 1 h = le forfait de la tr
   }
 });
 
-test("tarifs du 25/11 : forfait par tranche, chaque tranche touchée est due en entier", () => {
+test("tarifs : prix à l'heure, à cheval sur deux tranches, remises 7 % et 15 %", () => {
   const c = cat();
-  // Dans une seule tranche, la durée ne change pas le prix.
-  assert.equal(p(c, studioLine(DAY.dim, "08:00", 240)).price, 1500); // toute la matinée
-  assert.equal(p(c, studioLine(DAY.dim, "12:00", 300)).price, 2000); // tout l'après-midi
-  assert.equal(p(c, studioLine(DAY.dim, "13:30", 90)).price, 2000);
-  // Dimanche 10h–14h : forfait matin + forfait après-midi.
+  // La durée compte, même dans une seule tranche.
+  assert.equal(p(c, studioLine(DAY.dim, "13:30", 90)).price, 3000);
+  assert.equal(p(c, studioLine(DAY.dim, "08:00", 210)).price, 5250); // 3 h 30 : pas encore de remise
+  assert.equal(p(c, studioLine(DAY.dim, "08:00", 240)).price, 6000 - 420); // 4 h : demi-journée −7 %
+  assert.equal(p(c, studioLine(DAY.dim, "12:00", 300)).price, 10000 - 700);
+  // Dimanche 10h–14h : 2 h du matin + 2 h de l'après-midi, puis −7 %.
   let l = p(c, studioLine(DAY.dim, "10:00", 240));
-  assert.equal(l.price, 1500 + 2000);
+  assert.equal(l.price, 7000 - 490);
   assert.deepEqual(l.details, [
-    { label: "Tranche 08:00–12:00 · forfait 1 500 DA", amount: 1500 },
-    { label: "Tranche 12:00–17:00 · forfait 2 000 DA", amount: 2000 },
+    { label: "Studio 10:00–12:00 · 2 h × 1 500 DA/h", amount: 3000 },
+    { label: "Studio 12:00–14:00 · 2 h × 2 000 DA/h", amount: 4000 },
+    { label: "Remise demi-journée (−7 %)", amount: -490 },
   ]);
+  // Dimanche 13h–20h (l'exemple qui coûtait 4 000 DA avec les forfaits) : 15 500 − 7 %.
+  assert.equal(p(c, studioLine(DAY.dim, "13:00", 420)).price, 15500 - 1085);
   // Lundi 16h–18h : 2 000 + 2 500.
   assert.equal(p(c, studioLine(DAY.lun, "16:00", 120)).price, 4500);
-  // Jeudi 11h30–12h30 : 30 min de chaque côté = deux forfaits entiers.
-  assert.equal(p(c, studioLine(DAY.jeu, "11:30", 60)).price, 2000 + 2000);
-  // Vendredi 20h–22h : forfait du soir (finit pile à la fermeture).
-  assert.equal(p(c, studioLine(DAY.ven, "20:00", 120)).price, 3500);
-  // Samedi 11h30–17h30 : les trois tranches.
+  // Jeudi 11h30–12h30 : une demi-heure à chaque prix.
+  assert.equal(p(c, studioLine(DAY.jeu, "11:30", 60)).price, 1000 + 1000);
+  // Vendredi 20h–22h : 2 h du soir (finit pile à la fermeture).
+  assert.equal(p(c, studioLine(DAY.ven, "20:00", 120)).price, 7000);
+  // Samedi 11h30–17h30 : 30 min + 5 h + 30 min, −7 %.
   l = p(c, studioLine(DAY.sam, "11:30", 360));
-  assert.equal(l.price, 2500 + 3000 + 3500);
-  // Journée complète du mercredi 8h–22h : 1 500 + 2 000 + 2 500.
-  assert.equal(p(c, studioLine(DAY.mer, "08:00", 840)).price, 6000);
+  assert.equal(l.price, 18000 - 1260);
+  // Journée complète du mercredi 8h–22h : 28 500 − 15 %.
+  assert.equal(p(c, studioLine(DAY.mer, "08:00", 840)).price, 28500 - 4275);
+  // 8 h pile : journée entière.
+  assert.equal(p(c, studioLine(DAY.mer, "08:00", 480)).price, 6000 + 8000 - 2100);
 });
 
 test("tarifs du 25/11 : ouvert tous les jours de 8 h à 22 h, refus en dehors", () => {
@@ -77,15 +83,15 @@ test("option iPhone 15 Pro Max : +800 DA une seule fois par réservation, quelle
   const c = cat();
   assert.equal(p(c, studioLine(DAY.dim, "10:00", 60, ["iphone15pm"])).price, 1500 + 800);
   const l = p(c, studioLine(DAY.sam, "12:00", 300, ["iphone15pm"]));
-  assert.equal(l.price, 3000 + 800);
+  assert.equal(l.price, 15000 - 1050 + 800); // 5 h × 3 000, −7 % demi-journée, puis l'option (sans remise)
   assert.deepEqual(l.details.at(-1), { label: "Utilisation iPhone 15 Pro Max", amount: 800 });
   assert.throws(() => p(c, studioLine(DAY.dim, "10:00", 60, ["iphone15pm", "iphone15pm"])), /double|Options/);
   assert.throws(() => p(c, studioLine(DAY.dim, "10:00", 60, ["drone"])), /Option/);
   // Panier complet : studio + option + pack produit, acompte 20 %.
   const r = priceCart(c, [studioLine(DAY.sam, "14:00", 120, ["iphone15pm"]), { service: "product", packageId: "p10" }], NOW);
-  assert.equal(r.total, 3000 + 800 + 22000);
-  assert.equal(r.deposit, 5160);
-  assert.equal(r.remaining, 20640);
+  assert.equal(r.total, 6000 + 800 + 22000);
+  assert.equal(r.deposit, 5760);
+  assert.equal(r.remaining, 23040);
 });
 
 test("grille d'administration : le tableau du 25/11 redonne exactement le catalogue, et l'inverse", () => {
@@ -163,7 +169,7 @@ test("publication depuis la page d'administration : nouvelle grille en vigueur, 
   assert.match(version, /^studio-2026-12-05-1000-/);
 
   const q = await quote(db, { cart: [studioLine(DAY.sam, "14:00", 120, ["iphone15pm"]), { service: "product", packageId: "p10" }] }, T0);
-  assert.equal(q.lines[0].price, 3500 + 1000); // samedi 14h–16h : nouveau forfait 12h–17h
+  assert.equal(q.lines[0].price, 7000 + 1000); // samedi 14h–16h : 2 h × 3 500 DA/h (nouveau prix 12h–17h)
   assert.equal(q.lines[1].price, 22000); // shooting produit inchangé
   assert.equal(q.catalogVersion, version);
   assert.equal(q.provisional, true);
@@ -179,7 +185,7 @@ test("options à cocher : mannequin à l'heure, voix off et montage au forfait, 
   assert.equal(l.price, 4500 + 2000 + 2000 + 3500 + 800);
   assert.deepEqual(l.details.map((d) => d.amount), [2000, 2500, 2000, 2000, 3500, 800]);
   assert.equal(l.details[2].label, "Mannequin · 2 h × 1 000 DA/h");
-  // Sans option : seulement le forfait ; décocher retire la ligne.
+  // Sans option : seulement la location ; décocher retire la ligne.
   assert.equal(p(c, studioLine(DAY.lun, "16:00", 120)).price, 4500);
   assert.equal(p(c, studioLine(DAY.lun, "16:00", 120, ["voixoff"])).price, 6500);
   // Mannequin 1 h 30 : 1 500 DA (arrondi au dinar).

@@ -111,6 +111,7 @@
     <section data-tab="studio" hidden>
       <h2 data-i18n="studioH"></h2>
       <p class="desc" data-i18n="studioDesc"></p>
+      <div class="offer" id="sOffer" hidden></div>
       <p class="hint" data-i18n="studioSteps"></p>
       <div class="pickgrid">
         <div>
@@ -486,7 +487,7 @@
 
   const { db, trackingUrl } = await import("./lib/firebase.js");
   const { doc, getDoc, getDocs, collection, query, where, writeBatch, serverTimestamp, Timestamp } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
-  const { priceCart, normalizeDzPhone, randomId, shortCode, whatsappLink, clientWhatsappText, buildClientOrder } = await import("./lib/studio-core.js");
+  const { priceCart, studioDurationDiscounts, durationDiscountFor, normalizeDzPhone, randomId, shortCode, whatsappLink, clientWhatsappText, buildClientOrder } = await import("./lib/studio-core.js");
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -521,7 +522,7 @@
     const r = linePrice(line);
     box.replaceChildren();
     if (!r.ok) { box.append(el("span", { className: "bad", textContent: r.error })); return false; }
-    for (const d of r.p.details) box.append(el("div", { className: "detail" }, el("span", { textContent: tr(d.label) }), el("span", { className: "amt", textContent: money(d.amount) })));
+    for (const d of r.p.details) box.append(el("div", { className: d.amount < 0 ? "detail disc" : "detail" }, el("span", { textContent: tr(d.label) }), el("span", { className: "amt", textContent: money(d.amount) })));
     box.append(el("div", { className: "detail strong" }, el("span", { textContent: t("price") }), el("span", { className: "amt", textContent: priceText(r.p.price) })));
     return true;
   }
@@ -698,13 +699,38 @@
     renderSlots();
   }
 
+  // Remises demi-journée / journée entière : nom traduit, encadré d'offre, et rappel sous le créneau.
+  const discLabel = (l) => ({ "Demi-journée": t("dlHalf"), "Journée entière": t("dlFull") })[l] || l;
+  function renderOffer() {
+    const list = studioDurationDiscounts(catalog.studio);
+    const box = $("sOffer");
+    box.hidden = !list.length;
+    if (!list.length) return;
+    box.replaceChildren(
+      el("p", { className: "offer-h", textContent: t("offerH") }),
+      el("div", { className: "offer-row" }, ...list.map((d) => el("div", { className: "offer-item" },
+        el("b", { className: "offer-pct", textContent: ltr("−" + d.percent + " %") }),
+        el("span", { className: "offer-txt" }, el("b", { textContent: discLabel(d.label) }), el("span", { textContent: t("offerFrom", { d: duration(d.minMinutes) }) }))))),
+      el("p", { className: "offer-note", textContent: t("offerNote") }));
+  }
+  function discountHint(minutes) {
+    const list = studioDurationDiscounts(catalog.studio);
+    const now = durationDiscountFor(catalog.studio, minutes);
+    const next = list.filter((d) => d.minMinutes > minutes && (!now || d.percent > now.percent)).sort((a, b) => a.minMinutes - b.minMinutes)[0];
+    const out = [];
+    if (now) out.push(el("span", { className: "disc-on", textContent: t("discOn", { l: discLabel(now.label), p: now.percent }) }));
+    if (next) out.push(el("span", { className: "disc-next", textContent: t("discNext", { d: duration(next.minMinutes - minutes), p: next.percent, l: discLabel(next.label) }) }));
+    return out;
+  }
+
   function refreshStudioPrice() {
     const ready = Boolean(sel.date) && sel.start !== null && sel.end !== null;
     const range = $("sRange");
     range.hidden = !ready;
     if (ready) {
       range.replaceChildren(el("b", { textContent: t("range", { a: ltr(minToHm(sel.start)), b: ltr(minToHm(sel.end)) }) }), ` · ${duration(sel.end - sel.start)}`,
-        el("span", { className: "mute small", textContent: sel.waitingEnd ? t("rangeWaitEnd") : t("rangeRestart") }));
+        el("span", { className: "mute small", textContent: sel.waitingEnd ? t("rangeWaitEnd") : t("rangeRestart") }),
+        ...discountHint(sel.end - sel.start));
     }
     $("sAdd").disabled = !ready || !renderPrice($("sPrice"), studioLine());
     if (!ready) $("sPrice").replaceChildren(el("span", { className: "mute", textContent: sel.date ? t("pickStart") : t("pickDayFirst") }));
@@ -727,6 +753,7 @@
     const move = (delta) => { const i = calMonth.y * 12 + calMonth.m + delta; calMonth = { y: Math.floor(i / 12), m: i % 12 }; renderCalendar(); };
     $("sPrev").onclick = () => move(-1);
     $("sNext").onclick = () => move(1);
+    renderOffer();
     checks($("sAddons"), st.addons || []);
     $("sOptTitle").hidden = $("sOptHint").hidden = !(st.addons || []).length;
     $("sAddons").onchange = refreshStudioPrice;

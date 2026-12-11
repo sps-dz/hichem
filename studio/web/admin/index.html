@@ -149,7 +149,7 @@
 
   <section id="ratesPanel" hidden>
     <h2>Tarifs du studio</h2>
-    <p class="mute"><b>Forfait de la tranche</b> selon le jour. Une case vide = fermé sur cette tranche (seulement en début ou en fin de journée). Chaque tranche touchée par une réservation est due en entier, même si elle n'est utilisée qu'en partie : 11h30 → 12h30 un dimanche = forfait du matin + forfait de l'après-midi ; 9h → 11h = forfait du matin seul.</p>
+    <p class="mute"><b>Prix par heure</b> selon le jour et la tranche horaire. Une case vide = fermé sur cette tranche (seulement en début ou en fin de journée). Le client paie le temps réservé, compté à la demi-heure : 11h30 → 12h30 un dimanche = ½ h au prix du matin + ½ h au prix de l'après-midi ; 9h → 11h = 2 h au prix du matin.</p>
     <div class="tablewrap"><table class="rates">
       <thead id="ratesHead"></thead>
       <tbody id="ratesBody"></tbody>
@@ -170,6 +170,15 @@
       <label>Pas de réservation (min)<input id="stepMinutes" type="number" min="5" step="5"></label>
       <label>Temps entre deux réservations (min)<input id="bufferMinutes" type="number" min="0" step="5"></label>
       <label>Prix minimum (DA)<input id="minPrice" type="number" min="0" step="100"></label>
+    </div>
+
+    <h2 style="margin-top:20px">Remises selon la durée</h2>
+    <p class="mute">Affichées en grand sur le site et retirées toutes seules du prix de la location (pas des options). Une seule remise à la fois : la plus forte atteinte. Mettez 0 % pour la retirer.</p>
+    <div class="grid4">
+      <label>Demi-journée : dès (heures)<input id="dHalfH" type="number" min="0.5" step="0.5"></label>
+      <label>Demi-journée : remise (%)<input id="dHalfP" type="number" min="0" max="90" step="1"></label>
+      <label>Journée entière : dès (heures)<input id="dFullH" type="number" min="0.5" step="0.5"></label>
+      <label>Journée entière : remise (%)<input id="dFullP" type="number" min="0" max="90" step="1"></label>
     </div>
     <label class="check" style="margin-top:12px"><input id="provisional" type="checkbox"> Tarifs provisoires</label>
     <div class="actions">
@@ -683,8 +692,8 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     $("ratesBody").replaceChildren(...DAYS.map((name, d) => el("tr", {}, el("td", { textContent: name }), ...grid.bands.map((_, b) => {
       const i = input(grid.rates[d][b], "", (v) => (grid.rates[d][b] = v.trim() === "" ? null : Number(v)), "number");
       i.min = "0"; i.step = "100"; i.placeholder = "fermé";
-      i.setAttribute("aria-label", name + " " + grid.bands[b].from + "–" + grid.bands[b].to + " (forfait en DA)");
-      return el("td", {}, i, " DA");
+      i.setAttribute("aria-label", name + " " + grid.bands[b].from + "–" + grid.bands[b].to + " (DA par heure)");
+      return el("td", {}, i, " DA/h");
     }))));
     $("optRows").replaceChildren(...grid.addons.map((a, i) => {
       const n = input(a.name, "", (v) => (grid.addons[i].name = v)); n.placeholder = "Nom de l'option"; n.setAttribute("aria-label", "Nom de l'option");
@@ -700,6 +709,18 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
     }));
     $("minMinutes").value = grid.minMinutes; $("stepMinutes").value = grid.stepMinutes;
     $("bufferMinutes").value = grid.bufferMinutes; $("minPrice").value = grid.minPrice;
+    const dd = grid.durationDiscounts || [];
+    const half = dd.find((d) => d.label === "Demi-journée") || { minMinutes: 240, percent: 0 };
+    const full = dd.find((d) => d.label === "Journée entière") || { minMinutes: 480, percent: 0 };
+    $("dHalfH").value = half.minMinutes / 60; $("dHalfP").value = half.percent;
+    $("dFullH").value = full.minMinutes / 60; $("dFullP").value = full.percent;
+  }
+  /** Remises saisies → liste du catalogue (0 % = pas de remise). */
+  function readDiscounts() {
+    const rows = [["Demi-journée", "dHalfH", "dHalfP"], ["Journée entière", "dFullH", "dFullP"]]
+      .map(([label, h, p]) => ({ label, minMinutes: Math.round(Number($(h).value) * 60), percent: Number($(p).value) }))
+      .filter((d) => d.percent > 0);
+    return rows.sort((a, b) => a.minMinutes - b.minMinutes);
   }
   $("addBand").onclick = () => {
     const last = grid.bands[grid.bands.length - 1];
@@ -837,7 +858,7 @@ L'acompte de ${fmtDA(o.deposit.amount)} est déjà reçu : vous pourrez enregist
 
   /** Catalogue complet à partir des deux formulaires (studio + autres tarifs). */
   function buildCatalog() {
-    const payload = { ...grid, minMinutes: Number($("minMinutes").value), stepMinutes: Number($("stepMinutes").value), bufferMinutes: Number($("bufferMinutes").value), minPrice: Number($("minPrice").value) };
+    const payload = { ...grid, minMinutes: Number($("minMinutes").value), stepMinutes: Number($("stepMinutes").value), bufferMinutes: Number($("bufferMinutes").value), minPrice: Number($("minPrice").value), durationDiscounts: readDiscounts() };
     const studio = studioFromGrid(payload, currentCatalog.studio);
     const o = JSON.parse(JSON.stringify(other));
     o.product.packages = withIds(o.product.packages, "pack", cleanPack);
