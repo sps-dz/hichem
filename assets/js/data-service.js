@@ -142,8 +142,8 @@ function _syncErrInfo(err) {
   var code = String((err && err.code) || '').replace(/^firestore\//, '');
   var msg = String((err && err.message) || err || '');
   if (code === 'settings-too-big') return { code: code, text: msg };
-  if (code === 'permission-denied' || /insufficient permissions/i.test(msg)) return { code: 'permission-denied', text: 'accès refusé par Firebase (reconnectez-vous en admin)' };
-  if (code === 'resource-exhausted') return { code: code, text: 'quota Firebase du jour dépassé (réessai automatique)' };
+  if (code === 'permission-denied' || /insufficient permissions/i.test(msg)) return { code: 'permission-denied', text: 'accès refusé par les règles Firebase (compte non autorisé ou session expirée)' };
+  if (code === 'resource-exhausted' || /quota/i.test(msg)) return { code: 'resource-exhausted', text: 'quota gratuit Firebase du jour épuisé — reprise automatique après la remise à zéro (vers 9 h)' };
   if (/exceeds the maximum|maximum size|too large/i.test(msg)) return { code: 'too-big', text: 'un élément dépasse la taille maximale Firestore (1 Mo)' };
   if (code === 'unavailable' || code === 'deadline-exceeded' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return { code: 'offline', text: 'pas de connexion internet (réessai automatique)' };
   if (code === 'unauthenticated') return { code: code, text: 'session expirée : reconnectez-vous' };
@@ -162,7 +162,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // si besoin pour rester sous la limite de Firestore, sinon refuse avec la liste des parties les plus lourdes.
 function _buildSettingsDoc() {
   var log = Array.isArray(appState.activityLog) ? appState.activityLog : [];
-  var limits = [500, 200, 50, 0], doc = null, size = 0;
+  var limits = [500, 200, 50], doc = null, size = 0; // jamais moins de 50 lignes de journal
   for (var i = 0; i < limits.length; i++) {
     doc = JSON.parse(JSON.stringify({
       globalConfig: appState.globalConfig || null,
@@ -205,9 +205,23 @@ function _showSyncLine() {
   } catch (e) {}
 }
 
+var SAVE_WATCHDOG_MS = 15000;
 window.saveToCloud = function () {
   if (_saveRun) { _saveAgain = true; return _saveRun; }
-  _saveRun = _saveToCloudOnce().then(function () {
+  var finished = false;
+  var watchdog = new Promise(function (resolve) {
+    setTimeout(function () {
+      if (finished) return resolve();
+      if (!appState.sync) appState.sync = {};
+      appState.sync.pendingCloudSave = true;
+      appState.sync.lastError = 'en attente de Firebase (pas de réponse) — modifications gardées sur cet appareil';
+      _showSyncLine(); _scheduleRetry();
+      resolve();
+    }, SAVE_WATCHDOG_MS);
+  });
+  var run = _saveToCloudOnce();
+  run.then(function () { finished = true; }, function () { finished = true; });
+  _saveRun = Promise.race([run, watchdog]).then(function () {
     _saveRun = null;
     if (_saveAgain) { _saveAgain = false; return window.saveToCloud(); }
   }, function () { _saveRun = null; });
@@ -265,7 +279,10 @@ async function _saveToCloudOnce() {
   }
 
   appState.sync.pendingCloudSave = errors.length > 0;
-  appState.sync.lastError = errors.length ? errors.map(e => e.part + ' : ' + e.info.text).join(' · ') : '';
+  // une même cause n'est écrite qu'une fois : « réglages, 3 élément(s) (offers) : quota… »
+  const byCause = [];
+  errors.forEach(e => { const g = byCause.find(x => x.text === e.info.text); if (g) g.parts.push(e.part); else byCause.push({ text: e.info.text, parts: [e.part] }); });
+  appState.sync.lastError = byCause.map(g => g.parts.join(', ') + ' : ' + g.text).join(' · ');
   if (!errors.length) appState.sync.lastOkAt = Date.now();
   if (typeof updateSyncIndicator === 'function') { try { updateSyncIndicator(); } catch (e) {} }
   _showSyncLine();
@@ -286,6 +303,12 @@ async function _saveToCloudOnce() {
  * Synchronisation granulaire (Delta) — chaque élément est envoyé séparément :
  * un élément refusé n'empêche plus les autres d'être enregistrés.
  */
+function _stableStr(v) {
+  if (Array.isArray(v)) return '[' + v.map(_stableStr).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + _stableStr(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+
 async function syncGranularToCloud() {
   const db = firebase.firestore();
   const uid = auth?.currentUser?.uid || appState?.adminUid;
@@ -308,9 +331,9 @@ async function syncGranularToCloud() {
     const items = appState[colName];
     const oldItems = window.lastCloudState[colName] || [];
 
-    // Build quick lookup map for deep comparison
+    // Build quick lookup map for deep comparison (ordre des champs ignoré)
     const oldMap = {};
-    oldItems.forEach(o => { if (o && o.id) oldMap[o.id] = JSON.stringify(o); });
+    oldItems.forEach(o => { if (o && o.id) oldMap[o.id] = _stableStr(o); });
 
     if (!Array.isArray(items)) return;
     items.forEach(item => {
@@ -324,7 +347,7 @@ async function syncGranularToCloud() {
         const newStr = JSON.stringify(sanitizedItem);
 
         // Only write to Firebase if the document is new or different
-        if (oldMap[item.id] === newStr) return;
+        if (oldMap[item.id] === _stableStr(sanitizedItem)) return;
         promises.push(db.collection(colName).doc(String(item.id)).set(sanitizedItem, { merge: true }).then(() => {
           // Update local cloud clone to reflect the strict reality of the server
           if (!window.lastCloudState[colName]) window.lastCloudState[colName] = [];
@@ -369,7 +392,7 @@ window.loadFromCloud = async function() {
             normalizeAppState();
             if (typeof renderTables === 'function') renderTables();
         }
-    });
+    }, err => _listenError('réglages', err));
     
     window.cloudListeners.push(unsubSettings);
     
@@ -382,6 +405,21 @@ window.loadFromCloud = async function() {
     showToast('Erreur de synchronisation Cloud', 'error');
   }
 };
+
+// Une écoute qui échoue (quota épuisé, accès refusé) s'arrête : on le dit clairement et on relance plus tard.
+var _listenRetry = null, _listenToast = 0;
+function _listenError(where, err) {
+  console.error('Lecture cloud impossible (' + where + ') :', err);
+  var info = _syncErrInfo(err);
+  if (!appState.sync) appState.sync = {};
+  appState.sync.pendingCloudSave = true;
+  appState.sync.lastError = 'lecture ' + where + ' : ' + info.text;
+  _showSyncLine();
+  if (Date.now() - _listenToast > 20000) { _listenToast = Date.now(); showToast('Données non chargées — ' + info.text, 'error'); }
+  if (!_listenRetry && info.code !== 'permission-denied') {
+    _listenRetry = setTimeout(function () { _listenRetry = null; if (typeof window.loadFromCloud === 'function') window.loadFromCloud(); }, 5 * 60 * 1000);
+  }
+}
 
 /**
  * Variables to prevent infinite loops during initial sync
@@ -434,7 +472,7 @@ function loadGranularFromCloud() {
           if (typeof renderTables === 'function') renderTables();
           if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances();
       }
-    });
+    }, err => _listenError(colName, err));
     
     window.cloudListeners.push(unsub);
   });

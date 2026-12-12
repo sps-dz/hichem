@@ -2242,9 +2242,11 @@ window.handleOrderSubmit = async function(e) {
 
 // Local Backup Logic
 window.exportLocalBackup = function() {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState));
+  // Blob plutôt qu'une URL « data: » : Chrome n'accepte pas les URL data de plus de ~2 Mo (téléchargement qui échoue)
+  const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(appState)], { type: 'application/json' }));
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
   const downloadAnchorNode = document.createElement('a');
-  downloadAnchorNode.setAttribute("href",     dataStr);
+  downloadAnchorNode.setAttribute("href",     blobUrl);
   downloadAnchorNode.setAttribute("download", "sponsor_hichem_backup_" + getLocalDateString() + ".json");
   document.body.appendChild(downloadAnchorNode); // required for firefox
   downloadAnchorNode.click();
