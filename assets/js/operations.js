@@ -104,11 +104,12 @@
     var cards = BUCKETS.map(function (b, i) { return '<div class="rounded-2xl border p-4 ' + b[1] + '"><div class="text-[11px] font-black uppercase">' + b[0] + '</div><div class="text-xl font-black mt-1">' + X.fmt(tot[i]) + '</div><div class="text-xs opacity-80">' + cnt[i] + ' client(s)</div></div>'; }).join('');
     var rows = d.slice(0, 100).map(function (x) {
       var c = x.c, m = x.meta, id = X.js(c.id), over = m.creditLimit && Number(c.unpaid) > Number(m.creditLimit);
-      return '<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40"><td class="p-3 font-bold text-gray-800 dark:text-white">' + E(c.name) + '</td><td class="p-3 text-right font-mono font-black text-red-600">' + X.fmt(c.unpaid) + '</td><td class="p-3 text-center"><span class="px-2 py-1 rounded-full text-[10px] font-black ' + BUCKETS[x.bucket][1] + '">' + x.age + ' j</span></td>' +
+      var stu = window.StudioCrm ? StudioCrm.openRests(c.id) : [];
+      return '<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40"><td class="p-3 font-bold text-gray-800 dark:text-white">' + E(c.name) + (window.StudioCrm ? StudioCrm.badge(c) : '') + (stu.length ? '<div class="text-[11px] font-normal text-sky-700">Studio : ' + stu.map(function (r) { return E(r.link.ref || 'n° ' + r.link.code) + ' — reste ' + X.fmt(r.rest); }).join(' · ') + '</div>' : '') + '</td><td class="p-3 text-right font-mono font-black text-red-600">' + X.fmt(c.unpaid) + '</td><td class="p-3 text-center"><span class="px-2 py-1 rounded-full text-[10px] font-black ' + BUCKETS[x.bucket][1] + '">' + x.age + ' j</span></td>' +
         '<td class="p-3 text-xs">' + (m.promiseDate ? '<span class="' + (x.promiseLate ? 'text-red-600 font-black' : 'text-gray-700 dark:text-gray-200') + '">' + X.fmtDate(m.promiseDate) + (x.promiseLate ? ' (dépassée)' : '') + '</span>' + (m.promiseAmount ? '<div class="text-gray-400">' + X.fmt(m.promiseAmount) + '</div>' : '') : '<span class="text-gray-300">—</span>') + '</td>' +
         '<td class="p-3 text-xs text-right">' + (m.creditLimit ? '<span class="' + (over ? 'text-red-600 font-black' : '') + '">' + X.fmt(m.creditLimit) + (over ? ' ⚠' : '') + '</span>' : '<span class="text-gray-300">—</span>') + '</td>' +
         '<td class="p-3 text-xs">' + (m.nextFollowUp ? X.fmtDate(m.nextFollowUp) : '<span class="text-gray-300">—</span>') + (m.lastReminder ? '<div class="text-gray-400">dernière relance : ' + X.fmtDate(String(m.lastReminder).slice(0, 10)) + '</div>' : '') + '</td>' +
-        '<td class="p-3 text-right whitespace-nowrap"><button onclick="opsDebtWa(\'' + id + '\')" class="px-2 py-1 text-green-600 hover:bg-green-50 rounded-lg" title="Relance WhatsApp adaptée à l\'ancienneté"><i class="fab fa-whatsapp"></i></button><button onclick="opsDebtForm(\'' + id + '\')" class="px-2 py-1 text-indigo-600 hover:bg-indigo-50 rounded-lg" title="Promesse / plafond / relance"><i class="fas fa-pen"></i></button></td></tr>';
+        '<td class="p-3 text-right whitespace-nowrap"><button onclick="opsDebtWa(\'' + id + '\')" class="px-2 py-1 text-green-600 hover:bg-green-50 rounded-lg" title="Relance WhatsApp adaptée à l\'ancienneté"><i class="fab fa-whatsapp"></i></button><button onclick="opsDebtForm(\'' + id + '\')" class="px-2 py-1 text-indigo-600 hover:bg-indigo-50 rounded-lg" title="Promesse / plafond / relance"><i class="fas fa-pen"></i></button>' + (stu.length ? '<button onclick="stcPayClient(\'' + id + '\')" class="px-2 py-1 text-green-700 hover:bg-green-50 rounded-lg" title="Encaisser le reste de la réservation studio"><i class="fas fa-coins"></i></button>' : '') + '</td></tr>';
     }).join('');
     return '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">' + cards + '</div>' + X.table([['Client'], ['Dette', 'r'], ['Ancienneté', 'c'], ['Promesse de paiement'], ['Plafond', 'r'], ['Prochaine relance'], ['', 'r']], rows, { empty: 'Aucune créance en cours 🎉' });
   }
@@ -116,7 +117,8 @@
     var body = debtCardsHtml() + '<p class="text-[11px] text-gray-400 mt-2">Plafond de crédit : lors de la création d\'une To-Do <b>non payée</b>, un avertissement s\'affiche si la dette du client dépasserait son plafond (vous restez libre de continuer).</p>';
     return X.card('Dettes & risque clients', 'fa-user-clock', body);
   }
-  function debtMsg(x) {
+  function debtMsg(x) { var t = debtMsgBase(x); return window.StudioCrm ? StudioCrm.relanceText(x.c, t) : t; }   // client du site studio : sa réservation
+  function debtMsgBase(x) {
     var c = x.c, P = getCompanyProfile(), amt = X.fmt(c.unpaid), nm = c.name || '';
     if (x.age <= 7) return 'Bonjour ' + nm + ',\nPetit rappel amical : il reste ' + amt + ' à régler pour vos dernières campagnes.\nMerci de votre confiance — ' + P.name;
     if (x.age <= 30) return 'Bonjour ' + nm + ',\nSauf erreur de notre part, ' + amt + ' reste impayé depuis ' + x.age + ' jours.\nPouvez-vous régulariser cette semaine ? Merci — ' + P.name;

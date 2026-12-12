@@ -611,7 +611,7 @@ window.renderClientsTable = function(container) {
   const query = (ui.filters[key] || '').trim().toLowerCase();
   const all = [...(appState.clients || [])].sort((a, b) => toTs(b) - toTs(a));
   const filtered = query
-    ? all.filter(c => `${c.name || ''} ${c.phone || ''} ${c.contact || ''} ${c.instagram || ''}`.toLowerCase().includes(query))
+    ? all.filter(c => `${c.name || ''} ${c.phone || ''} ${c.contact || ''} ${c.instagram || ''} ${c.studio ? 'studio' : ''}`.toLowerCase().includes(query))
     : all;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const page = clampPage(ui.pages[key] || 1, totalPages);
@@ -681,7 +681,7 @@ window.renderClientsTable = function(container) {
               return `
               <tr class="hover:bg-blue-50/50 dark:hover:bg-blue-900/10 transition-colors">
                 <td class="p-4">
-                  <div class="font-bold text-gray-800 dark:text-gray-200">${escapeHtml(c.name)}</div>
+                  <div class="font-bold text-gray-800 dark:text-gray-200">${escapeHtml(c.name)}${c.studio ? ' <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-700 align-middle" title="Client venu du site du studio"><i class="fas fa-camera mr-1"></i>Studio</span>' : ''}</div>
                   <div class="text-[10px] text-gray-400 font-mono">${c.id}</div>
                 </td>
                 <td class="p-4">

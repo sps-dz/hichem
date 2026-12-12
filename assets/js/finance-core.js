@@ -22,6 +22,7 @@
 //     • Frais : − caisse. Achat USD : − caisse payée (Liquide ou BaridiMob) et + USDT.
 //     • Dépense USDT : − USDT. Salaire payé : − caisse, une seule fois (via son frais lié s'il existe).
 //     • Versement studio / shooting : + caisse choisie.
+//     • Réservation du site studio confirmée : dette client + (total − acompte) ; le reste s'encaisse par un paiement.
 // =====================================================================
 (function () {
   'use strict';
@@ -163,6 +164,8 @@
     (appState.payments || []).forEach(function (p) { if (p && p.clientId && inLedger(p)) d[p.clientId] = (d[p.clientId] || 0) - num(p.amount); });
     // SPONSOR OUVERT : les lignes quotidiennes (non clôturées) comptent dans la dette comme des ventes non payées.
     if (window.OpenSponsor && typeof OpenSponsor.addDebtDeltas === 'function') { try { OpenSponsor.addDebtDeltas(d, inLedger); } catch (e) {} }
+    // SITE STUDIO : le reste (total − acompte) d'une réservation confirmée compte comme une vente non payée.
+    if (window.StudioCrm && typeof StudioCrm.addDebtDeltas === 'function') { try { StudioCrm.addDebtDeltas(d, inLedger); } catch (e) {} }
     return d;
   }
   function expectedUnpaid(clientId) {
