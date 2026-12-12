@@ -6,7 +6,8 @@
 //   • ouvre une 2e connexion Firebase vers ce projet (application nommée « studio »),
 //     avec le compte Google de l'équipe (bouton « Connecter le studio », une seule fois) ;
 //   • écoute les demandes en direct et les montre dans « Rendez-vous studio »
-//     (lecture seule : rien n'est recopié dans les données du CRM, rien n'entre dans les caisses) ;
+//     (les créneaux restent en lecture seule ; dès l'acompte confirmé, le client et le reste à payer
+//     entrent dans le CRM via studio-crm-link.js) ;
 //   • ajoute les alertes dans la cloche : demandes en attente d'acompte, délai dépassé,
 //     annulations par le client, autres services demandés ; plus un message à chaque nouvelle demande.
 //  Limite : pas de serveur (forfait Spark) → les alertes n'arrivent que quand le CRM est ouvert.
@@ -68,6 +69,8 @@
     }
     st.prev = {}; list.forEach(function (o) { st.prev[o.id] = o.status; });
     st.orders = list; st.state = 'on'; st.first = false; changed();
+    // clients et dettes du CRM (studio-crm-link.js)
+    if (window.StudioCrm && typeof StudioCrm.reconcile === 'function') { try { StudioCrm.reconcile(list); } catch (e) { console.warn('[Studio site] CRM', e); } }
   }
 
   function announce(title, body) {
@@ -101,7 +104,11 @@
       pLines(o).forEach(function (l, i) {
         var b = l.booking; if (l.service !== 'studio' || !b || !b.date || !b.start) return;
         var pays = [];
-        if (dep && !firstDone) { pays.push({ amount: dep, date: '', account: 'baridimob' }); firstDone = true; }
+        if (dep && !firstDone) {
+          pays.push({ amount: dep, date: '', account: 'baridimob' }); firstDone = true;
+          // reste encaissé dans le CRM (studio-crm-link.js) : compté pour le « reste à encaisser » et les alertes
+          (appState.payments || []).forEach(function (p) { if (p && p.studioOrderId === o.id) pays.push({ amount: num(p.amount), date: p.date || '', account: p.account || 'liquide', crm: true }); });
+        }
         out.push({
           id: 'site_' + o.id + '_' + i, site: true, orderId: o.id, code: code(o.id), ref: o.ref || '',
           clientName: (o.customer && o.customer.name) || 'Client du site', phone: (o.customer && o.customer.phone) || '',
@@ -127,7 +134,7 @@
     if (st.state === 'loading') return box('bg-gray-50 border-gray-200 text-gray-600', 'fa-spinner fa-spin', 'Chargement des réservations du site…', open);
     var pend = st.orders.filter(function (o) { return o.status === 'pending'; });
     var notif = (window.Notification && Notification.permission === 'default') ? '<button type="button" onclick="studioSiteNotif()" class="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold"><i class="fas fa-bell mr-1"></i>Activer les notifications</button>' : '';
-    return box('bg-green-50 border-green-200 text-green-800', 'fa-globe', '<b>Site relié</b> (' + E((st.user && st.user.email) || '') + ') : les réservations du site apparaissent dans le planning avec l\'étiquette <b>Site</b>.' + (pend.length ? ' <b class="text-amber-700">' + pend.length + ' demande(s) en attente d\'acompte.</b>' : '') + '<br><span class="text-green-700/80">Confirmer un acompte, annuler, encaisser le reste : dans Studio équipe. Les versements du site ne sont pas comptés dans les caisses du CRM.</span>', notif + '<button type="button" onclick="studioSiteDisconnect()" class="px-3 py-1.5 rounded-xl bg-white border text-gray-600 text-xs font-bold">Déconnecter</button>' + open);
+    return box('bg-green-50 border-green-200 text-green-800', 'fa-globe', '<b>Site relié</b> (' + E((st.user && st.user.email) || '') + ') : les réservations du site apparaissent dans le planning avec l\'étiquette <b>Site</b>.' + (pend.length ? ' <b class="text-amber-700">' + pend.length + ' demande(s) en attente d\'acompte.</b>' : '') + '<br><span class="text-green-700/80">Confirmer un acompte ou annuler : dans Studio équipe. Dès l\'acompte confirmé, le client entre dans vos clients (badge Studio) et le reste à payer dans ses dettes ; encaissez le reste ici avec « Encaisser le reste ». L\'acompte reste compté dans Studio équipe, pas dans les caisses du CRM.</span>', notif + '<button type="button" onclick="studioSiteDisconnect()" class="px-3 py-1.5 rounded-xl bg-white border text-gray-600 text-xs font-bold">Déconnecter</button>' + open);
   }
 
   // Autres services (shooting, vidéo, montage, pub) : liste courte des demandes ouvertes.
@@ -136,11 +143,14 @@
     if (!o.length) return '';
     return '<div class="mb-4 p-3 rounded-2xl border border-indigo-200 bg-indigo-50 dark:bg-gray-900 dark:border-indigo-800 text-xs"><div class="font-black text-indigo-800 dark:text-indigo-300 mb-2"><i class="fas fa-box-open mr-1"></i>Autres services demandés sur le site</div>' +
       o.slice(0, 8).map(function (x) {
-        return '<div class="flex flex-wrap justify-between gap-2 py-1 border-t border-indigo-100 dark:border-gray-700"><span><b>' + E((x.customer && x.customer.name) || '') + '</b> · ' + E(pLines(x).filter(function (l) { return l.service !== 'studio'; }).map(function (l) { return l.label || SERVICE[l.service] || l.service; }).join(', ')) + '</span><span>' + (x.status === 'pending' ? '<b class="text-amber-700">en attente d\'acompte</b>' : '<b class="text-green-700">confirmée</b>') + ' · n° ' + E(code(x.id)) + '</span></div>';
+        return '<div class="flex flex-wrap justify-between gap-2 py-1 border-t border-indigo-100 dark:border-gray-700"><span><b>' + E((x.customer && x.customer.name) || '') + '</b> · ' + E(pLines(x).filter(function (l) { return l.service !== 'studio'; }).map(function (l) { return l.label || SERVICE[l.service] || l.service; }).join(', ')) + '</span><span class="flex flex-wrap items-center gap-2">' + (x.status === 'pending' ? '<b class="text-amber-700">en attente d\'acompte</b>' : '<b class="text-green-700">confirmée</b>') + ' · n° ' + E(code(x.id)) + crmBox(x.id) + '</span></div>';
       }).join('') + '</div>';
   }
 
-  // Carte d'un rendez-vous du site (lecture seule).
+  // Reste à payer + bouton « Encaisser le reste » (studio-crm-link.js), si la demande est reliée au CRM.
+  function crmBox(orderId) { try { return (window.StudioCrm && StudioCrm.orderBox(orderId)) || ''; } catch (e) { return ''; } }
+
+  // Carte d'un rendez-vous du site.
   function row(b, payInfo, endHM, dayName) {
     var p = payInfo(b);
     var badge = b.status === 'confirme' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-700">Confirmé</span>'
@@ -152,7 +162,7 @@
       '<div class="flex flex-wrap items-start justify-between gap-2"><div><div class="font-black text-gray-800 dark:text-white"><span class="px-1.5 py-0.5 mr-1 rounded bg-sky-600 text-white text-[10px] align-middle">SITE</span>' + E(b.start) + ' – ' + E(endHM) + ' · ' + E(b.clientName) + '</div>' +
       '<div class="text-xs text-gray-500">' + E(dayName(b.date)) + ' · ' + E(b.kind) + ' · demande n° ' + E(b.code) + (b.ref ? ' · ' + E(b.ref) : '') + '</div></div><div>' + badge + '</div></div>' +
       '<div class="flex flex-wrap items-center gap-2 mt-2">' + (wa ? '<a href="https://wa.me/' + E(wa) + '" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-green-100 text-green-700 text-[11px] font-bold"><i class="fab fa-whatsapp mr-1"></i>' + E(b.phone) + '</a>' : '') +
-      '<span class="text-xs text-gray-600 dark:text-gray-300">Prix ' + X.fmt(b.price) + ' · acompte reçu ' + X.fmt(p.paid) + (b.status !== 'attente' && p.rest > 0 ? ' · <b class="text-red-600">reste ' + X.fmt(p.rest) + '</b>' : '') + '</span>' +
+      '<span class="text-xs text-gray-600 dark:text-gray-300">Prix ' + X.fmt(b.price) + ' · acompte reçu ' + X.fmt(p.paid) + (b.status !== 'attente' && p.rest > 0 && !crmBox(b.orderId) ? ' · <b class="text-red-600">reste ' + X.fmt(p.rest) + '</b>' : '') + '</span>' + crmBox(b.orderId) +
       '<a href="' + ADMIN_URL + '" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold">' + (b.status === 'attente' ? 'Confirmer l\'acompte dans Studio équipe' : 'Gérer dans Studio équipe') + '</a></div>' +
       (b.note ? '<div class="text-xs text-gray-500 mt-1">' + E(b.note) + '</div>' : '') + '</div>';
   }

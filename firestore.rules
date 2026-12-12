@@ -94,6 +94,13 @@ service cloud.firestore {
       allow delete: if isAuthenticatedAdmin();
     }
 
+    // SITE STUDIO : lien « réservation du site → client du CRM » (un document par demande, id sso_<demande>)
+    match /studioSiteLinks/{docId} {
+      allow read: if true;
+      allow create, update: if isWellFormed();
+      allow delete: if isAuthenticatedAdmin();
+    }
+
     match /todoTransactions/{docId} {
       allow read: if true;
       allow create, update: if isWellFormed();

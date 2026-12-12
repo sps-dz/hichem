@@ -110,7 +110,7 @@
   var Q = { items: [], i: 0 };
   function buildItem(it) {
     var c = byId(it.id); if (!c) return null;
-    if (it.kind === 'debt') { var d = debtorList().filter(function (x) { return x.c.id === c.id; })[0]; if (!d) return null; return { c: c, kind: 'debt', key: debtKey(d.age), text: render(debtKey(d.age), ctxOf(c, { jours: d.age })), meta: d.age + ' j de retard · ' + X.fmt(c.unpaid) }; }
+    if (it.kind === 'debt') { var d = debtorList().filter(function (x) { return x.c.id === c.id; })[0]; if (!d) return null; var tx = render(debtKey(d.age), ctxOf(c, { jours: d.age })); if (window.StudioCrm) tx = StudioCrm.relanceText(c, tx); return { c: c, kind: 'debt', key: debtKey(d.age), text: tx, meta: d.age + ' j de retard · ' + X.fmt(c.unpaid) }; }
     var dm = dormantList().filter(function (x) { return x.c.id === c.id; })[0]; if (!dm) return null;
     return { c: c, kind: 'dormant', key: 'dormant', text: render('dormant', ctxOf(c, { jours: dm.days })), meta: dm.days + ' j sans commande · ' + X.fmt(dm.value) + ' dépensés' };
   }
@@ -168,7 +168,7 @@
     var d = debtorList(), dm = dormantList(), totalDebt = d.reduce(function (s, x) { return s + Number(x.c.unpaid || 0); }, 0), today = X.today();
     var drows = d.slice(0, 150).map(function (x) {
       var last = x.meta.lastReminder ? X.daysBetween(String(x.meta.lastReminder).slice(0, 10), today) : null;
-      return '<tr><td class="p-3 font-bold text-gray-800 dark:text-white">' + E(x.c.name) + '</td><td class="p-3 text-right font-mono font-black text-red-600">' + X.fmt(x.c.unpaid) + '</td><td class="p-3 text-center">' + badgeAge(x.age) + '</td>' +
+      return '<tr><td class="p-3 font-bold text-gray-800 dark:text-white">' + E(x.c.name) + (window.StudioCrm ? StudioCrm.badge(x.c) : '') + '</td><td class="p-3 text-right font-mono font-black text-red-600">' + X.fmt(x.c.unpaid) + '</td><td class="p-3 text-center">' + badgeAge(x.age) + '</td>' +
         '<td class="p-3 text-xs text-gray-500">' + (last === null ? '<span class="text-amber-600 font-bold">jamais relancé</span>' : (last === 0 ? 'aujourd\'hui' : 'il y a ' + last + ' j')) + '</td><td class="p-3 text-right whitespace-nowrap">' + chBtns('debt', x.c.id) + '</td></tr>';
     }).join('');
     var mrows = dm.slice(0, 150).map(function (x) {
