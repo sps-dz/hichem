@@ -8,11 +8,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC = fs.readFileSync(path.join(ROOT, 'assets/js/quick-client.js'), 'utf8');
 function load() {
   const meta = {}, logs = [];
-  const win = { appState: { clients: [] } };
+  const win = { appState: { clients: [], offers: [{ id: 'o1', name: 'Pack', duration: '7j' }], transactions: [], payments: [], settings: {} } };
   const X = { uid: (p) => p + '_1', actor: () => 'test', log: (a) => logs.push(a), save() {}, meta: (id) => meta[id] || {},
     setMeta: (id, p) => { meta[id] = Object.assign(meta[id] || {}, p); } };
   win.Ext = X;
-  const ctx = vm.createContext({ window: win, appState: win.appState, document: {} });
+  const ctx = vm.createContext({ window: win, appState: win.appState, document: {}, getLocalDateString: () => '2026-12-12',
+    recalculateClientStats() { const S = win.appState; S.clients.forEach(c => { c.unpaid = S.transactions.filter(t => t.clientId === c.id && !t.paid).reduce((a, t) => a + t.priceDzd, 0) - S.payments.filter(x => x.clientId === c.id).reduce((a, x) => a + x.amount, 0); }); } });
   vm.runInContext(SRC, ctx);
   return { Q: win.QuickClient, win, meta };
 }
@@ -38,3 +39,18 @@ test('création + transcription + doublon', () => {
   assert.equal(win.appState.clients.length, 1); assert.equal(meta[r.client.id].transcripts.length, 2);
 });
 test('nom manquant', () => { assert.ok(load().Q.create('   ').error); });
+
+test('vente impayée puis paiement', () => {
+  const { Q, win } = load();
+  const r = Q.create('Lina\n0661001122', { op: { type: 'sale', offerId: 'o1', amount: 100, price: 30000, buyRate: 250, paid: false } });
+  assert.equal(win.appState.transactions.length, 1);
+  const t = win.appState.transactions[0];
+  assert.equal(t.readableId, 'TX-001'); assert.equal(t.profit, 5000); assert.equal(t.offerName, 'Pack'); assert.equal(r.client.unpaid, 30000);
+  const r2 = Q.create('Lina\n0661001122', { force: true, op: { type: 'payment', amount: 10000, account: 'baridimob' } });
+  assert.equal(win.appState.clients.length, 1); assert.equal(win.appState.payments[0].method, 'BaridiMob'); assert.equal(r2.client.unpaid, 20000);
+});
+test('opérations invalides refusées sans créer de client', () => {
+  const { Q, win } = load();
+  assert.ok(Q.create('Zed', { op: { type: 'sale', amount: 10 } }).error);
+  assert.equal(win.appState.transactions.length, 0);
+});
