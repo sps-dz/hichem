@@ -220,9 +220,11 @@ window.updateSyncIndicator = function () {
   el.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-blue-50', 'text-blue-700', 'border-blue-200', 'bg-gray-50', 'text-gray-700', 'border-gray-200');
   if (hasError) {
     txt.textContent = 'Erreur de synchronisation';
+    el.title = (appState.sync && appState.sync.lastError) || '';
     el.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
   } else {
     txt.textContent = 'Synchronisé';
+    el.title = (appState.sync && appState.sync.lastOkAt) ? 'Dernière synchro : ' + new Date(appState.sync.lastOkAt).toLocaleTimeString('fr-FR') : '';
     el.classList.add('bg-gray-50', 'text-gray-700', 'border-gray-200');
   }
 };

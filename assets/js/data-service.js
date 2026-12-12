@@ -125,109 +125,222 @@ window.loadFromLocalStorage = function() {
 
 /**
  * Sauvegarde Cloud (Firestore)
+ * - Les collections (clients, ventes, to-do, paiements…) sont envoyées MÊME SI le document de réglages échoue :
+ *   avant, un seul échec (document trop gros, accès refusé, session employé) bloquait toute la synchronisation.
+ * - Une seule sauvegarde à la fois : les demandes qui arrivent pendant ce temps sont regroupées en une seule.
+ * - En cas d'échec : message qui dit la vraie cause, nouvel essai automatique (20 s, puis au retour d'internet).
  */
-window.saveToCloud = async function() {
-  try {
-    const uid = auth?.currentUser?.uid || appState?.adminUid;
-    if (!uid) return;
-    const db = firebase.firestore();
-    
-    appState.lastUpdated = Date.now();
-    
-    // On sauvegarde un snapshot des réglages
-    const settings = JSON.parse(JSON.stringify({
+var SETTINGS_DOC_MAX = 1000000; // Firestore refuse un document de plus de 1 Mio (1 048 576 octets)
+var _saveRun = null, _saveAgain = false, _retryTimer = null, _lastErrToast = 0;
+
+function _byteSize(o) {
+  var s = JSON.stringify(o);
+  try { return new TextEncoder().encode(s).length; } catch (e) { return s.length * 2; }
+}
+
+function _syncErrInfo(err) {
+  var code = String((err && err.code) || '').replace(/^firestore\//, '');
+  var msg = String((err && err.message) || err || '');
+  if (code === 'settings-too-big') return { code: code, text: msg };
+  if (code === 'permission-denied' || /insufficient permissions/i.test(msg)) return { code: 'permission-denied', text: 'accès refusé par Firebase (reconnectez-vous en admin)' };
+  if (code === 'resource-exhausted') return { code: code, text: 'quota Firebase du jour dépassé (réessai automatique)' };
+  if (/exceeds the maximum|maximum size|too large/i.test(msg)) return { code: 'too-big', text: 'un élément dépasse la taille maximale Firestore (1 Mo)' };
+  if (code === 'unavailable' || code === 'deadline-exceeded' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return { code: 'offline', text: 'pas de connexion internet (réessai automatique)' };
+  if (code === 'unauthenticated') return { code: code, text: 'session expirée : reconnectez-vous' };
+  return { code: code || 'unknown', text: msg.slice(0, 120) || 'erreur inconnue' };
+}
+
+function _scheduleRetry() {
+  if (_retryTimer) return;
+  _retryTimer = setTimeout(function () { _retryTimer = null; if (appState.sync && appState.sync.pendingCloudSave) window.saveToCloud(); }, 20000);
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('online', function () { if (appState.sync && appState.sync.pendingCloudSave) window.saveToCloud(); });
+}
+
+// Document de réglages (globalConfig, dont toutes les données des modules ajoutés) : réduit le journal d'activité
+// si besoin pour rester sous la limite de Firestore, sinon refuse avec la liste des parties les plus lourdes.
+function _buildSettingsDoc() {
+  var log = Array.isArray(appState.activityLog) ? appState.activityLog : [];
+  var limits = [500, 200, 50, 0], doc = null, size = 0;
+  for (var i = 0; i < limits.length; i++) {
+    doc = JSON.parse(JSON.stringify({
       globalConfig: appState.globalConfig || null,
       settings: appState.settings || null,
       manualBalances: appState.manualBalances || null,
-      activityLog: (appState.activityLog || []).slice(0, 500),
+      activityLog: log.slice(0, limits[i]),
       lastUpdated: appState.lastUpdated || Date.now()
     }));
-    
-    await db.collection('users').doc(uid).set({ data: settings }, { merge: true });
-    
-    // Synchro granulaire des collections
-    await syncGranularToCloud();
-    
-    // Process pending deletions
-    if (appState.sync && appState.sync.pendingDeletions && appState.sync.pendingDeletions.length > 0) {
-        // On ne retire de la file QUE les suppressions réellement réussies : une suppression qui échoue
-        // (coupure réseau, droits) est conservée et retentée à la prochaine sauvegarde.
-        const batch = appState.sync.pendingDeletions.slice();
-        const results = await Promise.all(batch.map(del =>
-            db.collection(del.col).doc(del.id).delete()
-              .then(() => ({ del, ok: true }))
-              .catch(e => { console.error("Del Err", e); return { del, ok: false }; })
-        ));
-        const done = new Set(results.filter(r => r.ok).map(r => r.del.col + ':' + r.del.id));
-        results.filter(r => !r.ok).forEach(r => { r.del.tries = (r.del.tries || 0) + 1; });
-        appState.sync.pendingDeletions = (appState.sync.pendingDeletions || []).filter(d =>
-            !done.has(d.col + ':' + d.id) && (d.tries || 0) < 20);
-        saveToLocalStorage();
+    size = _byteSize({ data: doc });
+    if (size <= SETTINGS_DOC_MAX) {
+      if (i > 0) console.warn('Réglages cloud : journal d\'activité réduit à ' + limits[i] + ' lignes pour rester sous 1 Mo (' + Math.round(size / 1024) + ' Ko).');
+      return { doc: doc, size: size };
     }
-    
-    appState.sync.pendingCloudSave = false;
-    
-    // Si c'est une sauvegarde manuelle, on notifie
-    if (window.isManualSave) {
-      showToast('Sauvegarde Cloud réussie !', 'success');
-      window.isManualSave = false;
-    }
-  } catch (err) {
-    console.error('Erreur sauvegarde cloud:', err);
-    appState.sync.pendingCloudSave = true;
-    showToast('Erreur de synchronisation Cloud. Vérifiez votre connexion.', 'error');
   }
+  var parts = [], ext = (appState.globalConfig && appState.globalConfig.ext) || {};
+  Object.keys(ext).forEach(function (k) { parts.push([k, _byteSize(ext[k] === undefined ? null : ext[k])]); });
+  Object.keys(appState.globalConfig || {}).forEach(function (k) { if (k !== 'ext') parts.push(['globalConfig.' + k, _byteSize(appState.globalConfig[k] === undefined ? null : appState.globalConfig[k])]); });
+  parts.sort(function (a, b) { return b[1] - a[1]; });
+  var top = parts.slice(0, 3).map(function (p) { return p[0] + ' ' + Math.round(p[1] / 1024) + ' Ko'; }).join(', ');
+  var e = new Error('réglages trop volumineux (' + Math.round(size / 1024) + ' Ko pour 1 024 Ko max) — plus lourds : ' + top);
+  e.code = 'settings-too-big';
+  throw e;
+}
+
+// Ligne « Dernière mise à jour » en haut de l'écran : état réel de la dernière synchronisation
+function _showSyncLine() {
+  try {
+    var el = document.getElementById('globalLastUpdated');
+    if (!el) return;
+    var s = appState.sync || {};
+    if (s.pendingCloudSave && s.lastError) {
+      el.textContent = '⚠ Synchro incomplète : ' + s.lastError;
+      el.title = s.lastError;
+      el.style.color = '#dc2626';
+    } else if (s.lastOkAt) {
+      el.textContent = '✓ Synchronisé à ' + new Date(s.lastOkAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      el.title = '';
+      el.style.color = '';
+    }
+  } catch (e) {}
+}
+
+window.saveToCloud = function () {
+  if (_saveRun) { _saveAgain = true; return _saveRun; }
+  _saveRun = _saveToCloudOnce().then(function () {
+    _saveRun = null;
+    if (_saveAgain) { _saveAgain = false; return window.saveToCloud(); }
+  }, function () { _saveRun = null; });
+  return _saveRun;
 };
 
+async function _saveToCloudOnce() {
+  const uid = auth?.currentUser?.uid || appState?.adminUid;
+  if (!uid) return;
+  if (!appState.sync) appState.sync = { pendingCloudSave: false, pendingDeletions: [] };
+  const db = firebase.firestore();
+  const manual = !!window.isManualSave;
+  window.isManualSave = false;
+  const isEmployee = !!(appState.session && appState.session.type === 'employee');
+  const errors = [];
+
+  appState.lastUpdated = Date.now();
+
+  // 1) Réglages : un échec ici est noté mais ne bloque plus le reste
+  const settingsJob = (async () => {
+    const built = _buildSettingsDoc();
+    await db.collection('users').doc(uid).set({ data: built.doc }, { merge: true });
+  })().catch(err => {
+    const info = _syncErrInfo(err);
+    // Un employé n'a pas toujours le droit d'écrire les réglages de l'admin : ce n'est pas une panne de synchro.
+    if (isEmployee && info.code === 'permission-denied') { console.warn('Réglages non enregistrés (session employé) :', err && err.message); return; }
+    console.error('Erreur sauvegarde réglages cloud:', err);
+    errors.push({ part: 'réglages', info: info });
+  });
+
+  // 2) Collections (clients, ventes, paiements…), élément par élément
+  const granularJob = syncGranularToCloud().then(r => {
+    if (r && r.failed) errors.push({ part: r.failed + ' élément(s) (' + r.where + ')', info: _syncErrInfo(r.firstError) });
+  }, err => { console.error('Erreur synchro des collections:', err); errors.push({ part: 'collections', info: _syncErrInfo(err) }); });
+
+  await Promise.all([settingsJob, granularJob]);
+
+  // 3) Suppressions en attente : on ne retire de la file QUE les suppressions réellement réussies
+  if (Array.isArray(appState.sync.pendingDeletions) && appState.sync.pendingDeletions.length > 0) {
+    const batch = appState.sync.pendingDeletions.slice();
+    const results = await Promise.all(batch.map(del => {
+      try {
+        return db.collection(del.col).doc(del.id).delete()
+          .then(() => ({ del, ok: true }))
+          .catch(e => { console.error('Del Err', e); return { del, ok: false, e }; });
+      } catch (e) { return Promise.resolve({ del, ok: false, e }); }
+    }));
+    const done = new Set(results.filter(r => r.ok).map(r => r.del.col + ':' + r.del.id));
+    const bad = results.filter(r => !r.ok);
+    bad.forEach(r => { r.del.tries = (r.del.tries || 0) + 1; });
+    appState.sync.pendingDeletions = (appState.sync.pendingDeletions || []).filter(d =>
+      !done.has(d.col + ':' + d.id) && (d.tries || 0) < 20);
+    saveToLocalStorage();
+    if (bad.length) errors.push({ part: bad.length + ' suppression(s)', info: _syncErrInfo(bad[0].e) });
+  }
+
+  appState.sync.pendingCloudSave = errors.length > 0;
+  appState.sync.lastError = errors.length ? errors.map(e => e.part + ' : ' + e.info.text).join(' · ') : '';
+  if (!errors.length) appState.sync.lastOkAt = Date.now();
+  if (typeof updateSyncIndicator === 'function') { try { updateSyncIndicator(); } catch (e) {} }
+  _showSyncLine();
+
+  if (errors.length) {
+    // Problème de contenu ou de droits : réessayer ne sert à rien, on attend une modification ou une reconnexion.
+    if (errors.some(e => e.info.code === 'offline' || e.info.code === 'resource-exhausted' || e.info.code === 'unknown')) _scheduleRetry();
+    if (manual || Date.now() - _lastErrToast > 20000) {
+      _lastErrToast = Date.now();
+      showToast('Synchronisation incomplète — ' + appState.sync.lastError, 'error');
+    }
+  } else if (manual) {
+    showToast('Sauvegarde Cloud réussie !', 'success');
+  }
+}
+
 /**
- * Synchronisation granulaire (Delta)
+ * Synchronisation granulaire (Delta) — chaque élément est envoyé séparément :
+ * un élément refusé n'empêche plus les autres d'être enregistrés.
  */
 async function syncGranularToCloud() {
   const db = firebase.firestore();
   const uid = auth?.currentUser?.uid || appState?.adminUid;
-  if (!uid) return;
+  if (!uid) return { failed: 0 };
 
   const collections = ['clients', 'offers', 'transactions', 'todoTransactions', 'payments', 'usdPurchases', 'expenses', 'clientRequests', 'recurringExpenses', 'usdtExpenses', 'employees', 'adAccounts', 'products', 'employeePayments', 'employeePerformance'];
-  
+
   const promises = [];
-  
+  let failed = 0, firstError = null;
+  const where = new Set();
+  const fail = (colName, item, e) => {
+    failed++; where.add(colName);
+    if (!firstError) firstError = e;
+    console.error('Synchro refusée pour ' + colName + '/' + (item && item.id), e);
+  };
+
   if (!window.lastCloudState) window.lastCloudState = {};
-  
+
   collections.forEach(colName => {
     const items = appState[colName];
     const oldItems = window.lastCloudState[colName] || [];
-    
+
     // Build quick lookup map for deep comparison
     const oldMap = {};
     oldItems.forEach(o => { if (o && o.id) oldMap[o.id] = JSON.stringify(o); });
-    
-    if (Array.isArray(items)) {
-        items.forEach(item => {
+
+    if (!Array.isArray(items)) return;
+    items.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      try {
         if (!item.id) item.id = generateId();
         item.uid = uid;
         item.updatedAt = item.updatedAt || Date.now();
-        
+
         const sanitizedItem = JSON.parse(JSON.stringify(item));
         const newStr = JSON.stringify(sanitizedItem);
-        
-        // Only write to Firebase if the document is new or mathematically different
-        if (oldMap[item.id] !== newStr) {
-            promises.push(db.collection(colName).doc(item.id).set(sanitizedItem, { merge: true }).then(() => {
-                // Update local cloud clone to reflect the strict reality of the server
-                if (!window.lastCloudState[colName]) window.lastCloudState[colName] = [];
-                const existIdx = window.lastCloudState[colName].findIndex(x => x.id === item.id);
-                if (existIdx > -1) {
-                    window.lastCloudState[colName][existIdx] = JSON.parse(newStr);
-                } else {
-                    window.lastCloudState[colName].push(JSON.parse(newStr));
-                }
-            }));
-        }
-        });
-    }
+
+        // Only write to Firebase if the document is new or different
+        if (oldMap[item.id] === newStr) return;
+        promises.push(db.collection(colName).doc(String(item.id)).set(sanitizedItem, { merge: true }).then(() => {
+          // Update local cloud clone to reflect the strict reality of the server
+          if (!window.lastCloudState[colName]) window.lastCloudState[colName] = [];
+          const existIdx = window.lastCloudState[colName].findIndex(x => x.id === item.id);
+          if (existIdx > -1) window.lastCloudState[colName][existIdx] = JSON.parse(newStr);
+          else window.lastCloudState[colName].push(JSON.parse(newStr));
+        }, e => fail(colName, item, e)));
+      } catch (e) {
+        // identifiant invalide (ex. contient « / ») : on signale sans bloquer le reste
+        fail(colName, item, e);
+      }
+    });
   });
 
   await Promise.all(promises);
+  return { failed, firstError, where: Array.from(where).join(', ') };
 }
 
 /**
