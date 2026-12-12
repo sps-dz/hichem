@@ -325,3 +325,111 @@ body.plateau .g-hero::before { content: ""; position: absolute; z-index: -1; ins
 .plateau .rangebox .disc-on { color: var(--wa); }
 .plateau .rangebox .disc-next { color: var(--red); }
 @media (max-width: 600px) { .plateau .offer-pct { font-size: 24px; } .plateau .offer-h { font-size: 16px; } }
+
+/* =====================================================================
+   Style « grand écran » (12/12/2026) : titres très grands, boutons en
+   pilule, sections en grands panneaux arrondis qui alternent, et
+   apparitions au défilement. Mêmes couleurs que le reste du site.
+   ===================================================================== */
+body.client.plateau {
+  --e-out: cubic-bezier(.215, .61, .355, 1);   /* sortie douce : survols, apparitions */
+  --e-io: cubic-bezier(.8, 0, .2, 1);          /* entrée-sortie marquée : panneaux */
+  --t-fast: .3s; --t-slow: .8s;
+  --panel-r: clamp(24px, 4vw, 48px);
+}
+
+/* ---------- Titres ---------- */
+.plateau .v-title { font-size: clamp(40px, 5.6vw, 84px); line-height: 1; letter-spacing: -.035em; }
+@media (min-width: 861px) { .v-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); } }
+[dir="rtl"] .plateau .v-title { line-height: 1.25; letter-spacing: 0; }
+.plateau .v-sect h2, .plateau .v-booktitle { font-size: clamp(32px, 5.4vw, 68px); line-height: 1.04; letter-spacing: -.03em; max-width: 22ch; text-wrap: balance; }
+[dir="rtl"] .plateau .v-sect h2, [dir="rtl"] .plateau .v-booktitle { line-height: 1.3; letter-spacing: 0; }
+.v-sect > p { font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; margin-top: -2px; }
+.v-lead { font-size: clamp(17px, 1.7vw, 20px); line-height: 1.5; }
+.v-sect { gap: clamp(18px, 2.4vw, 28px); padding-block: clamp(56px, 8vw, 120px); }
+
+/* ---------- Boutons en pilule ---------- */
+.v-btn { min-height: 48px; padding: 12px 26px; transition: background-color var(--t-fast) var(--e-out), border-color var(--t-fast) var(--e-out), color var(--t-fast) var(--e-out), transform var(--t-fast) var(--e-out), box-shadow var(--t-fast) var(--e-out); }
+.v-btn:hover { transform: translateY(-2px); }
+.v-btn:active { transform: translateY(0) scale(.98); }
+.v-btn:not(.wa):not(.ghost)::after { content: "→"; display: inline-block; margin-inline-start: 2px; transition: transform var(--t-fast) var(--e-out); }
+[dir="rtl"] .v-btn:not(.wa):not(.ghost)::after { content: "←"; }
+.v-btn:not(.wa):not(.ghost):hover::after { transform: translateX(4px); }
+[dir="rtl"] .v-btn:not(.wa):not(.ghost):hover::after { transform: translateX(-4px); }
+.v-btn.ghost { border-color: rgba(17, 20, 24, .2); color: var(--ink); }
+.v-btn.ghost:hover { border-color: var(--ink); background: #fff; }
+.plateau button.primary, .plateau a.button.primary { transition: background-color var(--t-fast) var(--e-out), transform var(--t-fast) var(--e-out); }
+.plateau button.primary:hover:not(:disabled) { transform: translateY(-2px); }
+
+/* ---------- Menu : soulignement qui s'étire ---------- */
+.v-menu a { position: relative; transition: color var(--t-fast) var(--e-out), background-color var(--t-fast) var(--e-out); }
+.v-menu a::after { content: ""; position: absolute; inset-inline: 12px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--blue); transform: scaleX(0); transition: transform var(--t-fast) var(--e-out); }
+.v-menu a:hover { background: none; }
+.v-menu a:hover::after { transform: scaleX(1); }
+.v-nav { transition: border-color var(--t-fast) var(--e-out), box-shadow var(--t-fast) var(--e-out), background-color var(--t-fast) var(--e-out); }
+
+/* ---------- Grand visuel : la photo se dévoile au chargement ---------- */
+.v-media { border-radius: var(--panel-r); animation: v-unveil 1.2s var(--e-io) .1s both; }
+.v-media img, .v-media video { animation: v-zoom 1.8s var(--e-out) .1s both; }
+.v-hero .v-kicker { animation: v-fade .8s var(--e-out) .05s both; }
+.v-hero .v-lead { animation: v-fade .8s var(--e-out) .45s both; }
+.v-hero .v-row { animation: v-fade .8s var(--e-out) .6s both; }
+@keyframes v-unveil { from { clip-path: inset(12% 12% 12% 12% round var(--panel-r)); } to { clip-path: inset(0 round var(--panel-r)); } }
+@keyframes v-zoom { from { transform: scale(1.15); } to { transform: none; } }
+@keyframes v-fade { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Sections en panneaux arrondis qui alternent ---------- */
+#vCars, #vGar, #vSponsor { position: relative; isolation: isolate; box-shadow: none; clip-path: none; background: none !important; }
+#vCars::before, #vGar::before, #vSponsor::before { content: ""; position: absolute; z-index: -1; inset-block: 0; inset-inline: calc(50% - 50vw + clamp(8px, 1.5vw, 20px)); border-radius: var(--panel-r); background: var(--bg-alt); }
+/* Sponsoring : panneau bleu plein, texte blanc ; la carte du simulateur reste blanche. */
+#vSponsor::before { background: var(--blue); }
+.plateau #vSponsor > h2, #vSponsor > p { color: #fff; }
+#vSponsor > p { opacity: .92; }
+#vSponsor .sp { border-color: transparent; box-shadow: 0 30px 60px -30px rgba(5, 20, 60, .55); }
+#vSponsor .v-guidelink { color: var(--blue); }
+.v-sect + .v-sect, main + .v-sect { margin-top: clamp(8px, 1.5vw, 20px); }
+
+/* ---------- Cartes ---------- */
+.v-need { border-radius: 24px !important; transition: transform var(--t-fast) var(--e-out), box-shadow var(--t-fast) var(--e-out), border-color var(--t-fast) var(--e-out); }
+.v-need:hover, .v-need:focus-visible { transform: translateY(-6px); }
+.v-need .pic img { transition: transform .8s var(--e-out); }
+.v-need:hover .pic img { transform: scale(1.06); }
+.v-need .go { display: inline-flex; gap: 6px; transition: gap var(--t-fast) var(--e-out); }
+.v-need:hover .go { gap: 12px; }
+.v-car .frame, .garitem, .sp { border-radius: 24px; }
+.garitem { padding: clamp(20px, 2.4vw, 28px); transition: transform var(--t-fast) var(--e-out), border-color var(--t-fast) var(--e-out); }
+.garitem:hover { transform: translateY(-4px); border-color: var(--fb); }
+.garitem .garnum { font-size: clamp(40px, 4.6vw, 56px); letter-spacing: -.03em; }
+.faq details { border-radius: 18px; transition: border-color var(--t-fast) var(--e-out), background-color var(--t-fast) var(--e-out); }
+.faq summary { padding: 20px 22px; font-size: 17px; }
+.faq summary::after { transition: transform var(--t-fast) var(--e-out); }
+.faq details:hover { border-color: var(--line-strong); }
+.faq details[open] p { animation: v-fade .5s var(--e-out) both; }
+.plateau main > section, .plateau #shop > section { border-radius: 24px; }
+
+/* ---------- Pied de page : bandeau sombre arrondi ---------- */
+.v-foot { max-width: none; margin: clamp(32px, 5vw, 64px) clamp(8px, 1.5vw, 20px) clamp(8px, 1.5vw, 20px); padding: clamp(28px, 4vw, 48px) clamp(20px, 5vw, 64px); border: 0; border-radius: var(--panel-r); background: var(--ink); color: #fff; }
+.v-foot b { color: #fff; }
+.v-foot .v-footlogo img { filter: brightness(0) invert(1); }
+.v-foot i { color: #7FB2FF; }
+.v-foot a, .v-foot .pay-open { color: #fff; opacity: .85; transition: opacity var(--t-fast) var(--e-out); }
+.v-foot a:hover, .v-foot .pay-open:hover { opacity: 1; }
+
+/* ---------- Apparitions au défilement (classe « mo » posée par lib/motion.js) ---------- */
+
+.mo .rv:not(.in) > *, .mo .v-booktitle.rv:not(.in), .mo .v-foot.rv:not(.in) { opacity: 0; }
+.mo .rv.in > * { animation: v-fade var(--t-slow) var(--e-out) backwards; }
+.mo .rv.in > :nth-child(2) { animation-delay: .1s; }
+.mo .rv.in > :nth-child(3) { animation-delay: .2s; }
+.mo .rv.in > :nth-child(n+4) { animation-delay: .3s; }
+.mo .rv.in > h2, .mo .v-booktitle.rv.in { animation: v-mask .9s var(--e-io) backwards; }
+.mo .v-foot.rv.in { animation: v-fade var(--t-slow) var(--e-out) backwards; }
+.mo .rv:not(.in) :is(.v-needs, .gar, .faq, .v-cars, .sp-modes) > * { opacity: 0; }
+.mo .rv.in :is(.v-needs, .gar, .faq, .v-cars, .sp-modes) > * { animation: v-card .7s var(--e-out) backwards; animation-delay: calc(var(--i, 0) * 80ms + .25s); }
+@keyframes v-mask { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(.35em); } to { opacity: 1; clip-path: inset(0 0 -20% 0); transform: none; } }
+@keyframes v-card { from { opacity: 0; transform: translateY(36px) scale(.97); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .v-media, .v-media img, .v-media video, .v-hero .v-kicker, .v-hero .v-lead, .v-hero .v-row, .v-title .w > span, .faq details[open] p { animation: none !important; }
+  .v-btn, .v-need, .garitem, .v-menu a::after { transition: none; }
+}

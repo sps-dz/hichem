@@ -265,6 +265,7 @@
   const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
   V.fillPhotos();
   V.riseTitle(document.getElementById("vTitle"), t("vTitle1"), t("vTitle2"));
+  import("./lib/motion.js").then((M) => M.motion()).catch(() => {});
   V.heroVideo(document.getElementById("heroVideo"), document.getElementById("heroPause"), { pause: t("vPause"), play: t("vPlay") });
   // Sponsoring : vers le simulateur ; studio : droit au calendrier ; autres services : leur formulaire.
   function goTo(id) {
