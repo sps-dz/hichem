@@ -193,13 +193,23 @@ function _showSyncLine() {
     var el = document.getElementById('globalLastUpdated');
     if (!el) return;
     var s = appState.sync || {};
-    if (s.pendingCloudSave && s.lastError) {
+    var reads = (typeof window.cloudReadsToday === 'function') ? window.cloudReadsToday() : 0;
+    var readsTxt = 'Lectures Firebase aujourd\'hui sur cet appareil : ' + reads.toLocaleString('fr-FR') + ' (plan gratuit : 50 000 / jour pour tous les appareils)';
+    if (s.pendingCloudSave && s.lastError && s.waitingForLoad && !/quota|refusé|volumineux|connexion/.test(s.lastError)) {
+      el.textContent = '⏳ Chargement des données…';
+      el.title = s.lastError + '\n' + readsTxt;
+      el.style.color = '#d97706';
+    } else if (s.pendingCloudSave && s.lastError) {
       el.textContent = '⚠ Synchro incomplète : ' + s.lastError;
-      el.title = s.lastError;
+      el.title = s.lastError + '\n' + readsTxt;
       el.style.color = '#dc2626';
     } else if (s.lastOkAt) {
       el.textContent = '✓ Synchronisé à ' + new Date(s.lastOkAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      el.title = '';
+      el.title = readsTxt;
+      el.style.color = '';
+    } else if (window.cloudReady && typeof SYNC_COLS !== 'undefined' && SYNC_COLS.every(function (c) { return window.cloudReady[c]; })) {
+      el.textContent = '✓ Données à jour';
+      el.title = readsTxt;
       el.style.color = '';
     }
   } catch (e) {}
@@ -255,6 +265,7 @@ async function _saveToCloudOnce() {
   // 2) Collections (clients, ventes, paiements…), élément par élément
   const granularJob = syncGranularToCloud().then(r => {
     if (r && r.failed) errors.push({ part: r.failed + ' élément(s) (' + r.where + ')', info: _syncErrInfo(r.firstError) });
+    if (r && r.waiting && r.waiting.length) { appState.sync.waitingForLoad = true; errors.push({ part: 'données', info: { code: 'loading', text: 'en attente du chargement depuis le cloud — enregistrement automatique ensuite' } }); }
   }, err => { console.error('Erreur synchro des collections:', err); errors.push({ part: 'collections', info: _syncErrInfo(err) }); });
 
   await Promise.all([settingsJob, granularJob]);
@@ -264,7 +275,12 @@ async function _saveToCloudOnce() {
     const batch = appState.sync.pendingDeletions.slice();
     const results = await Promise.all(batch.map(del => {
       try {
-        return db.collection(del.col).doc(del.id).delete()
+        const ref = db.collection(del.col).doc(del.id);
+        // Collections suivies : marqueur de suppression (vu par les autres appareils sans tout relire)
+        const job = SYNC_COLS.indexOf(del.col) > -1
+          ? ref.update({ _deleted: true, deletedAt: Date.now(), _syncAt: _serverStamp() }).catch(e => { if (e && (e.code === 'not-found' || /not.?found|no document/i.test(e.message || ''))) return; throw e; })
+          : ref.delete();
+        return job
           .then(() => ({ del, ok: true }))
           .catch(e => { console.error('Del Err', e); return { del, ok: false, e }; });
       } catch (e) { return Promise.resolve({ del, ok: false, e }); }
@@ -290,7 +306,7 @@ async function _saveToCloudOnce() {
   if (errors.length) {
     // Problème de contenu ou de droits : réessayer ne sert à rien, on attend une modification ou une reconnexion.
     if (errors.some(e => e.info.code === 'offline' || e.info.code === 'resource-exhausted' || e.info.code === 'unknown')) _scheduleRetry();
-    if (manual || Date.now() - _lastErrToast > 20000) {
+    if (errors.some(e => e.info.code !== 'loading') && (manual || Date.now() - _lastErrToast > 20000)) {
       _lastErrToast = Date.now();
       showToast('Synchronisation incomplète — ' + appState.sync.lastError, 'error');
     }
@@ -327,8 +343,11 @@ async function syncGranularToCloud() {
 
   if (!window.lastCloudState) window.lastCloudState = {};
 
+  const waiting = [];
   collections.forEach(colName => {
     const items = appState[colName];
+    // Référence cloud pas encore chargée : écrire maintenant réécrirait tout (et écraserait le cloud avec une vieille copie).
+    if (window.cloudReady && window.cloudReady[colName] !== true) { if (Array.isArray(items) && items.length) waiting.push(colName); return; }
     const oldItems = window.lastCloudState[colName] || [];
 
     // Build quick lookup map for deep comparison (ordre des champs ignoré)
@@ -348,7 +367,7 @@ async function syncGranularToCloud() {
 
         // Only write to Firebase if the document is new or different
         if (oldMap[item.id] === _stableStr(sanitizedItem)) return;
-        promises.push(db.collection(colName).doc(String(item.id)).set(sanitizedItem, { merge: true }).then(() => {
+        promises.push(db.collection(colName).doc(String(item.id)).set(Object.assign({}, sanitizedItem, { _syncAt: _serverStamp() }), { merge: true }).then(() => {
           // Update local cloud clone to reflect the strict reality of the server
           if (!window.lastCloudState[colName]) window.lastCloudState[colName] = [];
           const existIdx = window.lastCloudState[colName].findIndex(x => x.id === item.id);
@@ -363,7 +382,7 @@ async function syncGranularToCloud() {
   });
 
   await Promise.all(promises);
-  return { failed, firstError, where: Array.from(where).join(', ') };
+  return { failed, firstError, where: Array.from(where).join(', '), waiting };
 }
 
 /**
@@ -422,61 +441,224 @@ function _listenError(where, err) {
 }
 
 /**
- * Variables to prevent infinite loops during initial sync
+ * Chargement économe en lectures Firebase (plan gratuit : 50 000 lectures / jour).
+ *  - Chaque appareil garde une copie des collections (IndexedDB « crmSyncCache »).
+ *  - À l'ouverture : la copie est affichée tout de suite, puis seuls les documents modifiés depuis
+ *    (champ _syncAt, heure du serveur, posé à chaque écriture) sont téléchargés et écoutés en direct.
+ *  - Rechargement complet seulement au premier passage sur l'appareil, puis une fois par semaine.
+ *  - Une suppression laisse un marqueur « _deleted » (le document reste lisible par les anciennes versions).
  */
-let initialLoadCount = 0;
+var SYNC_COLS = ['clients', 'offers', 'transactions', 'todoTransactions', 'payments', 'usdPurchases', 'expenses', 'clientRequests', 'recurringExpenses', 'usdtExpenses', 'employees', 'adAccounts', 'products', 'employeePayments', 'employeePerformance'];
+var FULL_RELOAD_MS = 7 * 24 * 3600 * 1000;      // rechargement complet hebdomadaire (rattrape tout oubli)
+var CURSOR_OVERLAP_MS = 5 * 60 * 1000;           // marge de sécurité sur l'heure de reprise
+window.cloudReady = {};                          // collection -> true quand sa référence cloud est connue
+var _colState = {}, _loadGen = 0, _cacheTimers = {};
 
-function loadGranularFromCloud() {
-  const db = firebase.firestore();
-  const uid = auth?.currentUser?.uid || appState?.adminUid;
-  if (!uid) return;
+function _tsMs(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v.seconds === 'number') return v.seconds * 1000 + Math.floor((v.nanoseconds || 0) / 1e6);
+  return typeof v === 'number' ? v : 0;
+}
+function _serverStamp() {
+  try { return firebase.firestore.FieldValue.serverTimestamp(); } catch (e) { return Date.now(); }
+}
 
-  const collections = ['clients', 'offers', 'transactions', 'todoTransactions', 'payments', 'usdPurchases', 'expenses', 'clientRequests', 'recurringExpenses', 'usdtExpenses', 'employees', 'adAccounts', 'products', 'employeePayments', 'employeePerformance'];
-  const totalCollections = collections.length;
-  initialLoadCount = 0;
+// Toute écriture dans une collection suivie reçoit l'heure du serveur, quel que soit le module qui écrit
+// (ventes, studio, sponsor ouvert, espace client…) : les autres appareils la voient passer.
+(function _stampWrites() {
+  try {
+    var FS = window.firebase && firebase.firestore;
+    if (!FS || !FS.FieldValue) return;
+    var tracked = {}; SYNC_COLS.forEach(function (c) { tracked[c] = 1; });
+    function stamp(ref, d) {
+      var col = null; try { col = ref && ref.parent && ref.parent.id; } catch (e) {}
+      if (!tracked[col] || !d || typeof d !== 'object' || Array.isArray(d)) return d;
+      var o = Object.assign({}, d); o._syncAt = FS.FieldValue.serverTimestamp(); return o;
+    }
+    var D = FS.DocumentReference && FS.DocumentReference.prototype;
+    if (D && !D.__stamped) {
+      var dSet = D.set, dUpd = D.update;
+      D.set = function () { var a = Array.prototype.slice.call(arguments); a[0] = stamp(this, a[0]); return dSet.apply(this, a); };
+      D.update = function () { var a = Array.prototype.slice.call(arguments); if (a.length === 1) a[0] = stamp(this, a[0]); return dUpd.apply(this, a); };
+      D.__stamped = true;
+    }
+    ['Transaction', 'WriteBatch'].forEach(function (n) {
+      var P = FS[n] && FS[n].prototype;
+      if (!P || P.__stamped) return;
+      var pSet = P.set, pUpd = P.update;
+      P.set = function () { var a = Array.prototype.slice.call(arguments); a[1] = stamp(a[0], a[1]); return pSet.apply(this, a); };
+      P.update = function () { var a = Array.prototype.slice.call(arguments); if (a.length === 2) a[1] = stamp(a[0], a[1]); return pUpd.apply(this, a); };
+      P.__stamped = true;
+    });
+  } catch (e) { console.warn('Horodatage des écritures indisponible :', e); }
+})();
 
-  collections.forEach(colName => {
-    const unsub = db.collection(colName).where('uid', '==', uid).onSnapshot(snapshot => {
-      let data = snapshot.docs.map(d => d.data());
-      // Sécurité : on ignore les documents dont l'identifiant contient des caractères dangereux
-      if (typeof filterSafeDocs === 'function') data = filterSafeDocs(data, colName);
-      // Un élément supprimé ici mais pas encore supprimé côté cloud ne doit pas réapparaître
-      const pendingDel = (appState.sync && Array.isArray(appState.sync.pendingDeletions)) ? appState.sync.pendingDeletions.filter(d => d.col === colName) : [];
-      if (pendingDel.length) data = data.filter(d => !pendingDel.some(x => x.id === d.id));
-      appState[colName] = data;
-      
-      // Real-time Employee Session Validation
-      if (colName === 'employees' && window.appState?.session?.type === 'employee') {
-          const me = data.find(e => e.id === window.appState.session.employeeId);
-          if (me) {
-              if (me.active === false) {
-                  showToast("Votre compte a été désactivé par l'administrateur.", 'error');
-                  if (typeof logout === 'function') setTimeout(logout, 2000);
-                  return;
-              }
-              if (me.permissions) {
-                  window.appState.session.permissions = me.permissions;
-                  if (typeof updateAuthUI === 'function') updateAuthUI(null);
-              }
-          }
-      }
-      
-      // Update baseline cloud state to avoid redundant writes back to the server
-      if (!window.lastCloudState) window.lastCloudState = {};
-      window.lastCloudState[colName] = JSON.parse(JSON.stringify(data));
-      
-      initialLoadCount++;
-      if (initialLoadCount >= totalCollections) {
-          // Only render after everything is loaded initially, or on subsequent single-collection updates
-          normalizeAppState();
-          if (typeof renderTables === 'function') renderTables();
-          if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances();
-      }
-    }, err => _listenError(colName, err));
-    
-    window.cloudListeners.push(unsub);
+// ---- Copie locale (IndexedDB) ----
+var _idbP = null;
+function _idb() {
+  if (_idbP) return _idbP;
+  _idbP = new Promise(function (res) {
+    var done = false, fin = function (v) { if (!done) { done = true; res(v); } };
+    setTimeout(function () { fin(null); }, 3000);
+    try {
+      if (!window.indexedDB) return fin(null);
+      var rq = indexedDB.open('crmSyncCache', 1);
+      rq.onupgradeneeded = function () { try { rq.result.createObjectStore('cols'); } catch (e) {} };
+      rq.onsuccess = function () { fin(rq.result); };
+      rq.onerror = function () { fin(null); };
+      rq.onblocked = function () { fin(null); };
+    } catch (e) { fin(null); }
+  });
+  return _idbP;
+}
+function _idbGet(key) {
+  return _idb().then(function (db) {
+    if (!db) return null;
+    return new Promise(function (res) {
+      try { var rq = db.transaction('cols', 'readonly').objectStore('cols').get(key); rq.onsuccess = function () { res(rq.result || null); }; rq.onerror = function () { res(null); }; } catch (e) { res(null); }
+    });
   });
 }
+function _idbPut(key, val) {
+  return _idb().then(function (db) {
+    if (!db) return false;
+    return new Promise(function (res) {
+      try { var t = db.transaction('cols', 'readwrite'); t.objectStore('cols').put(val, key); t.oncomplete = function () { res(true); }; t.onerror = function () { res(false); }; } catch (e) { res(false); }
+    });
+  });
+}
+function _saveColCacheSoon(colName) {
+  clearTimeout(_cacheTimers[colName]);
+  _cacheTimers[colName] = setTimeout(function () {
+    var st = _colState[colName]; if (!st) return;
+    _idbPut(st.key, { v: 1, docs: st.docs, cursor: st.cursor, fullAt: st.fullAt });
+  }, 1500);
+}
+
+// ---- Compteur de lectures Firebase (cet appareil, aujourd'hui) ----
+function _countReads(n) {
+  if (!n) return;
+  try {
+    var day = new Date().toISOString().slice(0, 10), o = JSON.parse(localStorage.getItem('crmCloudReads') || '{}');
+    if (o.day !== day) o = { day: day, n: 0 };
+    o.n += n; localStorage.setItem('crmCloudReads', JSON.stringify(o));
+  } catch (e) {}
+}
+window.cloudReadsToday = function () {
+  try { var o = JSON.parse(localStorage.getItem('crmCloudReads') || '{}'); return o.day === new Date().toISOString().slice(0, 10) ? o.n : 0; } catch (e) { return 0; }
+};
+
+function _ingest(st, id, d) {
+  var ms = _tsMs(d && d._syncAt);
+  if (ms > st.cursor) st.cursor = ms;
+  var c = Object.assign({}, d); delete c._syncAt;
+  st.docs[id] = c;
+}
+
+// Copie locale -> appState (mêmes traitements qu'avant : sécurité, suppressions en attente, session employé)
+function _publishCol(colName, uid) {
+  var st = _colState[colName]; if (!st) return;
+  var data = Object.keys(st.docs).map(function (k) { return st.docs[k]; })
+    .filter(function (d) { return d && !d._deleted && d.uid === uid; })
+    .map(function (d) { return JSON.parse(JSON.stringify(d)); });
+  if (typeof filterSafeDocs === 'function') data = filterSafeDocs(data, colName);
+  var pendingDel = (appState.sync && Array.isArray(appState.sync.pendingDeletions)) ? appState.sync.pendingDeletions.filter(function (d) { return d.col === colName; }) : [];
+  if (pendingDel.length) data = data.filter(function (d) { return !pendingDel.some(function (x) { return x.id === d.id; }); });
+  appState[colName] = data;
+
+  if (colName === 'employees' && window.appState && appState.session && appState.session.type === 'employee') {
+    var me = data.find(function (e) { return e.id === appState.session.employeeId; });
+    if (me) {
+      if (me.active === false) {
+        showToast("Votre compte a été désactivé par l'administrateur.", 'error');
+        if (typeof logout === 'function') setTimeout(logout, 2000);
+        return;
+      }
+      if (me.permissions) {
+        appState.session.permissions = me.permissions;
+        if (typeof updateAuthUI === 'function') updateAuthUI(null);
+      }
+    }
+  }
+
+  if (!window.lastCloudState) window.lastCloudState = {};
+  window.lastCloudState[colName] = JSON.parse(JSON.stringify(data));
+  var first = !window.cloudReady[colName];
+  window.cloudReady[colName] = true;
+  _renderSoon();
+  // Une sauvegarde attendait que cette collection soit chargée : on la relance.
+  if (first && appState.sync && appState.sync.waitingForLoad) { appState.sync.waitingForLoad = false; setTimeout(function () { if (typeof window.saveToCloud === 'function') window.saveToCloud(); }, 500); }
+}
+
+var _renderTimer = null;
+function _renderSoon() {
+  clearTimeout(_renderTimer);
+  _renderTimer = setTimeout(function () {
+    if (!SYNC_COLS.every(function (c) { return window.cloudReady[c]; })) return; // premier affichage quand tout est là
+    normalizeAppState();
+    if (typeof renderTables === 'function') renderTables();
+    if (typeof recalculateFinanceBalances === 'function') recalculateFinanceBalances();
+    _showSyncLine();
+  }, 60);
+}
+
+async function _startCol(colName, uid, db, gen) {
+  var key = uid + ':' + colName;
+  var cache = await _idbGet(key);
+  if (gen !== _loadGen) return;
+  var st = _colState[colName] = { key: key, docs: {}, cursor: 0, fullAt: 0 };
+  var useCache = !!(cache && cache.v === 1 && cache.docs && (Date.now() - (cache.fullAt || 0)) < FULL_RELOAD_MS);
+  if (useCache) {
+    st.docs = cache.docs; st.cursor = cache.cursor || 0; st.fullAt = cache.fullAt;
+    _publishCol(colName, uid);
+  } else {
+    var snap;
+    try { snap = await db.collection(colName).where('uid', '==', uid).get(); }
+    catch (err) { if (gen === _loadGen) _listenError(colName, err); return; }
+    if (gen !== _loadGen) return;
+    _countReads(snap.metadata && snap.metadata.fromCache ? 0 : snap.size);
+    snap.docs.forEach(function (d) { _ingest(st, d.id, d.data()); });
+    st.fullAt = Date.now();
+    _publishCol(colName, uid);
+    _saveColCacheSoon(colName);
+  }
+  var since = Math.max(0, st.cursor - CURSOR_OVERLAP_MS);
+  var sinceTs = (firebase.firestore.Timestamp && firebase.firestore.Timestamp.fromMillis) ? firebase.firestore.Timestamp.fromMillis(since) : since;
+  var unsub = db.collection(colName).where('_syncAt', '>', sinceTs).onSnapshot(function (snap) {
+    if (gen !== _loadGen) return;
+    var changes = snap.docChanges();
+    if (!(snap.metadata && snap.metadata.fromCache)) _countReads(changes.length);
+    var touched = false;
+    changes.forEach(function (ch) {
+      if (ch.type === 'removed') return; // un document ne sort de cette requête que s'il est effacé pour de bon : rattrapé au rechargement hebdomadaire
+      var d = ch.doc.data();
+      if (!d || d.uid !== uid) return;
+      _ingest(st, ch.doc.id, d); touched = true;
+    });
+    if (touched) { _publishCol(colName, uid); _saveColCacheSoon(colName); }
+  }, function (err) { _listenError(colName, err); });
+  window.cloudListeners.push(unsub);
+}
+
+function loadGranularFromCloud() {
+  var db = firebase.firestore();
+  var uid = auth?.currentUser?.uid || appState?.adminUid;
+  if (!uid) return;
+  var gen = ++_loadGen;
+  window.cloudListeners.push(function () { if (_loadGen === gen) _loadGen++; }); // arrêt propre si on recharge
+  SYNC_COLS.forEach(function (c) { window.cloudReady[c] = false; });
+  SYNC_COLS.forEach(function (colName) { _startCol(colName, uid, db, gen); });
+}
+
+// Tout retélécharger depuis Firebase sur cet appareil (dépannage) : coûte une lecture par document.
+window.forceFullCloudReload = async function () {
+  var uid = auth?.currentUser?.uid || appState?.adminUid;
+  if (!uid) return;
+  await Promise.all(SYNC_COLS.map(function (c) { return _idbPut(uid + ':' + c, null); }));
+  if (typeof window.loadFromCloud === 'function') await window.loadFromCloud();
+  showToast('Rechargement complet depuis le cloud lancé', 'info');
+};
 
 /**
  * Auto-sauvegarde déclenchée par les changements

@@ -258,7 +258,7 @@ window.handleLoginClick = async function() {
       const db = firebase.firestore();
       // Fetch all employees to allow Javascript case-insensitive search
       const snap = await db.collection('employees').get().catch(() => ({ empty: true }));
-      if (!snap.empty) employees = snap.docs.map(d => d.data());
+      if (!snap.empty) employees = snap.docs.map(d => d.data()).filter(e => e && !e._deleted);
     }
 
     const emp = employees.find(e => (e.active !== false) && ((e.login || '').toLowerCase() === email.toLowerCase() || (e.email || '').toLowerCase() === email.toLowerCase()));

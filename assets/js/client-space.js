@@ -197,7 +197,7 @@ window.loginClientQuick = async function () {
       let q = await db.collection('clients').where('email', '==', ident).limit(1).get();
       if (q.empty) q = await db.collection('clients').where('username', '==', ident).limit(1).get();
       if (q.empty) q = await db.collection('clients').where('phone', '==', ident).limit(1).get();
-      if (!q.empty) {
+      if (!q.empty && !q.docs[0].data()._deleted) { // client supprimé : plus d'accès
         c = q.docs[0].data();
         if (!appState.clients) appState.clients = [];
         appState.clients.push(c);
