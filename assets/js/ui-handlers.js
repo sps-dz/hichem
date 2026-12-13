@@ -1759,12 +1759,13 @@ window.sendWhatsAppReminder = function(clientId) {
   const phone = normalizePhoneForWhatsApp(client.phone || client.contact);
   if (!phone) return showToast('Numéro WhatsApp invalide ou absent', 'error');
 
-  const message = encodeURIComponent(
+  let text =
     `Bonjour ${client.name},\n\n` +
     `C'est Hichem Sponsor. Sauf erreur de notre part, il reste un montant impayé de ${formatCurrency(client.unpaid)} concernant vos dernières transactions.\n\n` +
     `Pourriez-vous nous confirmer le règlement dès que possible ?\n\n` +
-    `Merci de votre confiance !`
-  );
+    `Merci de votre confiance !`;
+  if (window.StudioCrm) text = StudioCrm.relanceText(client, text);   // client du site studio : on parle de sa réservation
+  const message = encodeURIComponent(text);
   window.open(`https://wa.me/${phone}?text=${message}`, '_blank');   // intercepté par messaging.js → application WhatsApp
 };
 
@@ -1777,10 +1778,11 @@ window.sendInstagramReminder = function(clientId) {
 
   // Instagram does not support pre-filling messages via URL schemes on web reliably,
   // but we can copy the message to the clipboard and open the chat.
-  const message = `Bonjour ${client.name},\n\n` +
+  let message = `Bonjour ${client.name},\n\n` +
     `C'est Hichem Sponsor. Sauf erreur de notre part, il reste un montant impayé de ${formatCurrency(client.unpaid)} concernant vos dernières transactions.\n\n` +
     `Pourriez-vous nous confirmer le règlement dès que possible ?\n\n` +
     `Merci de votre confiance !`;
+  if (window.StudioCrm) message = StudioCrm.relanceText(client, message);
   const chatUrl = (typeof getInstagramChatUrl === 'function') ? getInstagramChatUrl(client) : `https://www.instagram.com/${igHandle}/`;
     
   if (navigator.clipboard) {
