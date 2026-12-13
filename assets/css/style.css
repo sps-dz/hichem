@@ -165,7 +165,8 @@ body > div[class*="bg-black/50"] {
 
 /* Lueur douce derrière les cartes des modals (le premier enfant direct de l'overlay) */
 body > div[class*="bg-black"][class*="bg-opacity-50"] > div {
-  animation: modalIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: modalIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  opacity: 1; /* la classe .fade-in met opacity:0 : sans ceci la fenêtre restait invisible */
   box-shadow: 0 25px 70px -12px rgba(79, 70, 229, 0.25), 0 8px 24px -6px rgba(0,0,0,0.15) !important;
 }
 

@@ -91,7 +91,7 @@
     return true;
   }
   X.wrap = wrapFn;
-  ['markAbsent', 'removeAbsence', 'deleteAbsence'].forEach(function (n) { wrapFn(n, function () { _absDirty = true; }); });
+  ['markAbsent', 'removeAbsence', 'deleteAbsence', 'addAbsenceEntry'].forEach(function (n) { wrapFn(n, function () { _absDirty = true; }); });
   wrapFn('saveToCloud', function () { try { mirrorAbsences(); } catch (e) {} });
   wrapFn('normalizeAppState', null, function () { try { restoreAbsences(); } catch (e) {} });
 

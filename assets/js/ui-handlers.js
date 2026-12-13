@@ -1995,119 +1995,161 @@ window.removeAbsence = function(employeeId) {
   showToast('Absence annulée', 'success');
 };
 
-window.openAbsenceHistoryModal = function() {
-  const today = getAlgeriaNow();
-  const currentMonth = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
-  
-  const modal = document.createElement('div');
-  modal.id = 'absenceHistoryModal';
-  modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
-  
-  // Function to render the history
-  const renderHistory = () => {
-    const selectedMonth = document.getElementById('historyMonthFilter')?.value || currentMonth;
-    const [year, month] = selectedMonth.split('-').map(Number);
-    const monthStart = `${year}-${String(month).padStart(2,'0')}-01`;
-    const monthEnd = `${year}-${String(month).padStart(2,'0')}-${new Date(year, month, 0).getDate().toString().padStart(2,'0')}`;
-    
-    const monthAbsences = (appState.absences || []).filter(a => {
-      return a.date >= monthStart && a.date <= monthEnd;
-    });
-    
-    // Group by employee
-    const grouped = {};
-    monthAbsences.forEach(a => {
-      if (!grouped[a.employeeId]) grouped[a.employeeId] = [];
-      grouped[a.employeeId].push(a);
-    });
-    
-    const content = document.getElementById('absenceHistoryContent');
-    if (content) {
-      content.innerHTML = Object.keys(grouped).length === 0 ? `
-        <p class="text-center py-8 text-gray-500 dark:text-gray-400 italic">
-          Aucune absence pour ce mois
-        </p>
-      ` : Object.keys(grouped).map(empId => {
-        const emp = appState.employees.find(e => e.id === empId);
-        const absences = grouped[empId];
-        return `
-          <div class="p-4 border rounded-2xl bg-gray-50 dark:bg-gray-700 mb-4">
-            <h4 class="font-bold text-gray-800 dark:text-white mb-2">
-              ${emp ? escapeHtml(emp.name) : 'Employé inconnu'}
-              <span class="text-sm font-normal text-gray-500 dark:text-gray-400">
-                (${absences.length} absence${absences.length > 1 ? 's' : ''})
-              </span>
-            </h4>
-            <div class="flex flex-wrap gap-2">
-              ${absences.map(a => `
-                <div class="px-3 py-1 bg-red-100 text-red-700 rounded-lg text-sm flex items-center gap-2">
-                  ${a.date}
-                  <button onclick="deleteAbsence('${a.id}')" class="text-red-500 hover:text-red-700">
-                    <i class="fas fa-times"></i>
-                  </button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-  };
-  
-  modal.innerHTML = `
-    <div class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl w-full max-w-2xl shadow-2xl fade-in border dark:border-gray-700">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-xl font-bold flex items-center gap-2 dark:text-white">
-          <i class="fas fa-history text-indigo-600"></i> Historique des absences
-        </h3>
-        <button onclick="document.getElementById('absenceHistoryModal').remove()" class="text-gray-400 hover:text-gray-600 text-2xl">
-          ×
-        </button>
-      </div>
-      
-      <div class="mb-6">
-        <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">Filtrer par mois</label>
-        <input type="month" id="historyMonthFilter" value="${currentMonth}" class="w-full p-4 border dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-900 dark:text-white">
-      </div>
-      
-      <div id="absenceHistoryContent" class="max-h-96 overflow-y-auto">
-        <!-- History will be rendered here -->
-      </div>
-      
-      <div class="mt-6 flex justify-end">
-        <button onclick="document.getElementById('absenceHistoryModal').remove()" class="px-6 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">
-          Fermer
-        </button>
-      </div>
-    </div>
-  `;
-  
-  document.body.appendChild(modal);
-  
-  // Set up event listener for month filter change
-  const filter = document.getElementById('historyMonthFilter');
-  if (filter) {
-    filter.addEventListener('change', renderHistory);
+// === Historique des absences (fenêtre) : mois, salarié, ajout sur n'importe quelle date ou période,
+//     motif, absence justifiée (non retenue sur le salaire), retenue estimée, suppression avec confirmation.
+(function () {
+  var st = { month: null, emp: '' };
+  function esc(s) { return (typeof escapeHtml === 'function') ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function today() { return ymd(typeof getAlgeriaNow === 'function' ? getAlgeriaNow() : new Date()); }
+  function shiftMonth(ym, n) { var p = ym.split('-').map(Number); var d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  function monthLabel(ym) { var p = ym.split('-').map(Number); var s = new Date(p[0], p[1] - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function dayLabel(d) { return new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function meta() { return (window.ExtStore && typeof ExtStore.map === 'function') ? ExtStore.map('absenceMeta') : {}; }
+  function isJustified(a) { var m = meta()[a.id]; return !!(m && m.justified); }
+  function emps() { return (appState.employees || []).filter(function (e) { return e && e.active !== false; }); }
+  function empById(id) { return (appState.employees || []).find(function (e) { return e && e.id === id; }); }
+  // Comme la paie : admin, ou employé avec la permission « paie ». Les autres voient la liste sans montants ni actions.
+  function canEdit() { var s = appState.session; if (!s || s.type !== 'employee') return true; return !!(s.permissions && s.permissions.payroll === true); }
+  function fmtDA(n) { return Math.round(n).toLocaleString('fr-FR') + ' DA'; }
+  function persist(action, detail) {
+    if (typeof logActivity === 'function') { try { logActivity(action, detail); } catch (e) {} }
+    if (typeof autoSave === 'function') autoSave();
+    if (typeof renderCurrentTab === 'function' && appState.currentTab === 'dashboard') { try { renderCurrentTab(); } catch (e) {} }
+    if (typeof window.refreshPayroll === 'function') { try { window.refreshPayroll(); } catch (e) {} }
   }
-  
-  // Render initial history
-  renderHistory();
-};
 
-window.deleteAbsence = function(absenceId) {
-  if (!appState.absences) appState.absences = [];
-  appState.absences = appState.absences.filter(a => a.id !== absenceId);
-  if (typeof autoSave === 'function') autoSave();
-  // Re-render the history modal if it's open
-  const modal = document.getElementById('absenceHistoryModal');
-  if (modal) {
-    document.getElementById('absenceHistoryModal').remove();
-    openAbsenceHistoryModal();
-  } else {
-    renderCurrentTab();
+  function render() {
+    var box = document.getElementById('absenceHistoryContent');
+    if (!box) return;
+    var mi = document.getElementById('historyMonthFilter'); if (mi) mi.value = st.month;
+    var lab = document.getElementById('absMonthLabel'); if (lab) lab.textContent = monthLabel(st.month);
+    var list = (appState.absences || []).filter(function (a) { return a && String(a.date || '').slice(0, 7) === st.month && (!st.emp || a.employeeId === st.emp); })
+      .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    if (!list.length) { box.innerHTML = '<p class="text-center py-8 text-gray-500 dark:text-gray-400 italic">Aucune absence en ' + esc(monthLabel(st.month)) + '</p>'; return; }
+    var groups = {};
+    list.forEach(function (a) { (groups[a.employeeId] = groups[a.employeeId] || []).push(a); });
+    var total = 0;
+    box.innerHTML = Object.keys(groups).map(function (empId) {
+      var e = empById(empId), arr = groups[empId];
+      var just = arr.filter(isJustified).length, unjust = arr.length - just;
+      var daily = canEdit() && e && Number(e.salary) > 0 ? Number(e.salary) / 30 : 0, ded = daily * unjust; total += ded;
+      return '<div class="p-4 border dark:border-gray-600 rounded-2xl bg-gray-50 dark:bg-gray-700 mb-3">' +
+        '<div class="flex flex-wrap justify-between items-baseline gap-2 mb-2"><h4 class="font-bold text-gray-800 dark:text-white">' + esc(e ? (e.name || e.login) : 'Employé supprimé') +
+        ' <span class="text-sm font-normal text-gray-500 dark:text-gray-300">' + arr.length + ' jour' + (arr.length > 1 ? 's' : '') + (just ? ' · ' + just + ' justifié' + (just > 1 ? 's' : '') : '') + '</span></h4>' +
+        (daily ? '<span class="text-xs font-bold ' + (ded ? 'text-red-600' : 'text-green-600') + '">Retenue estimée : ' + (ded ? '− ' + fmtDA(ded) : '0 DA') + '</span>' : '') + '</div>' +
+        '<div class="space-y-1">' + arr.map(function (a) {
+          var j = isJustified(a);
+          return '<div class="flex items-center gap-2 text-sm bg-white dark:bg-gray-800 rounded-xl px-3 py-2">' +
+            '<span class="flex-1 min-w-0"><span class="block font-bold text-gray-700 dark:text-gray-200">' + esc(dayLabel(a.date)) + '</span>' + (a.reason ? '<span class="block text-xs text-gray-500 dark:text-gray-400 truncate" title="' + esc(a.reason) + '">' + esc(a.reason) + '</span>' : '') + '</span>' +
+            (canEdit() ? '<button onclick="absToggleJustified(\'' + esc(a.id) + '\')" class="px-2 py-1 rounded-lg text-xs font-bold shrink-0 ' + (j ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') + '" title="Cliquer pour changer">' + (j ? 'Justifiée' : 'Non justifiée') + '</button>' +
+            '<button onclick="deleteAbsence(\'' + esc(a.id) + '\')" class="px-2 py-1 text-gray-400 hover:text-red-600 shrink-0" title="Supprimer cette absence"><i class="fas fa-trash-alt"></i></button>' : '<span class="px-2 py-1 rounded-lg text-xs font-bold ' + (j ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') + '">' + (j ? 'Justifiée' : 'Non justifiée') + '</span>') + '</div>';
+        }).join('') + '</div></div>';
+    }).join('') + (total && canEdit() ? '<p class="text-right text-sm font-bold text-red-600 mt-2">Total retenues estimées : − ' + fmtDA(total) + '</p>' : '') +
+      (canEdit() ? '<p class="text-[11px] text-gray-400 mt-2">Retenue = salaire de base ÷ 30 par jour non justifié (comme dans la paie).</p>' : '');
   }
-  showToast('Absence supprimée', 'success');
-};
+
+  window.openAbsenceHistoryModal = function () {
+    var old = document.getElementById('absenceHistoryModal'); if (old) old.remove();
+    if (!st.month) st.month = today().slice(0, 7);
+    var inp = 'p-3 border dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-900 dark:text-white text-sm';
+    var opts = emps().map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name || e.login) + '</option>'; }).join('');
+    var modal = document.createElement('div');
+    modal.id = 'absenceHistoryModal';
+    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
+    modal.innerHTML =
+      '<div class="bg-white dark:bg-gray-800 p-5 md:p-8 rounded-3xl w-full max-w-2xl shadow-2xl border dark:border-gray-700 max-h-[92vh] flex flex-col">' +
+        '<div class="flex justify-between items-center mb-4"><h3 class="text-xl font-bold flex items-center gap-2 dark:text-white"><i class="fas fa-history text-indigo-600"></i> Absences</h3>' +
+        '<button onclick="document.getElementById(\'absenceHistoryModal\').remove()" class="text-gray-400 hover:text-gray-600 text-3xl leading-none" aria-label="Fermer">×</button></div>' +
+        '<div class="overflow-y-auto flex-1 pr-1">' +
+        '<div class="flex items-center gap-2 mb-3"><button onclick="absShiftMonth(-1)" class="px-3 py-2 rounded-xl border dark:border-gray-600 dark:text-white" aria-label="Mois précédent"><i class="fas fa-chevron-left"></i></button>' +
+          '<div class="flex-1 text-center font-bold text-gray-800 dark:text-white" id="absMonthLabel"></div>' +
+          '<button onclick="absShiftMonth(1)" class="px-3 py-2 rounded-xl border dark:border-gray-600 dark:text-white" aria-label="Mois suivant"><i class="fas fa-chevron-right"></i></button></div>' +
+        '<div class="grid grid-cols-2 gap-2 mb-4"><input type="month" id="historyMonthFilter" aria-label="Mois" class="' + inp + '">' +
+          '<select id="absEmpFilter" aria-label="Salarié" class="' + inp + '"><option value="">Tous les salariés</option>' + opts + '</select></div>' +
+        '<div id="absenceHistoryContent"></div>' +
+        (canEdit() ? '<details class="mt-4 rounded-2xl border dark:border-gray-700 p-4"><summary class="font-bold text-indigo-600 cursor-pointer"><i class="fas fa-plus-circle mr-1"></i> Ajouter une absence (date passée ou période)</summary>' +
+          '<div class="grid grid-cols-2 gap-2 mt-3">' +
+            '<select id="absAddEmp" aria-label="Salarié" class="' + inp + ' col-span-2"><option value="">Salarié…</option>' + opts + '</select>' +
+            '<label class="text-xs font-bold text-gray-500">Du<input type="date" id="absAddFrom" class="' + inp + ' w-full mt-1"></label>' +
+            '<label class="text-xs font-bold text-gray-500">Au (optionnel)<input type="date" id="absAddTo" class="' + inp + ' w-full mt-1"></label>' +
+            '<input type="text" id="absAddReason" maxlength="120" placeholder="Motif (maladie, congé, retard…)" aria-label="Motif" class="' + inp + ' col-span-2">' +
+            '<label class="col-span-2 flex items-center gap-2 text-sm dark:text-gray-200"><input type="checkbox" id="absAddJust"> Justifiée (pas de retenue sur le salaire)</label>' +
+            '<button onclick="absAddFromModal()" class="col-span-2 px-4 py-3 bg-indigo-600 text-white rounded-xl font-bold">Enregistrer l\'absence</button>' +
+          '</div></details>' : '') +
+        '</div>' +
+        '<div class="mt-4 flex justify-end"><button onclick="document.getElementById(\'absenceHistoryModal\').remove()" class="px-6 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl font-bold">Fermer</button></div>' +
+      '</div>';
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+    var t = today(), af = document.getElementById('absAddFrom');
+    if (af) { af.value = t; af.max = document.getElementById('absAddTo').max = t; }
+    var ef = document.getElementById('absEmpFilter'); ef.value = st.emp;
+    ef.addEventListener('change', function () { st.emp = ef.value; render(); });
+    document.getElementById('historyMonthFilter').addEventListener('change', function (e) { if (/^\d{4}-\d{2}$/.test(e.target.value)) { st.month = e.target.value; render(); } });
+    render();
+  };
+
+  window.absShiftMonth = function (n) { st.month = shiftMonth(st.month, n); render(); };
+
+  window.addAbsenceEntry = function (employeeId, from, to, reason, justified) {
+    if (!empById(employeeId)) throw new Error('Choisissez un salarié');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) throw new Error('Date de début invalide');
+    to = to || from;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) throw new Error('Date de fin invalide');
+    var days = [], d = new Date(from + 'T12:00:00'), end = new Date(to + 'T12:00:00');
+    while (d <= end && days.length <= 62) { days.push(ymd(d)); d.setDate(d.getDate() + 1); }
+    if (days.length > 62) throw new Error('Période trop longue (62 jours maximum)');
+    if (!appState.absences) appState.absences = [];
+    var added = 0, skipped = 0, m = meta();
+    days.forEach(function (day) {
+      if (appState.absences.some(function (a) { return a.employeeId === employeeId && a.date === day; })) { skipped++; return; }
+      var id = (typeof generateId === 'function') ? generateId('absence') : 'absence-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      var rec = { id: id, employeeId: employeeId, date: day, time: Date.now(), createdAt: Date.now() };
+      if (reason) rec.reason = String(reason).slice(0, 120);
+      appState.absences.push(rec); added++;
+      if (justified) m[id] = { justified: true, by: 'saisie', ts: Date.now() };
+    });
+    return { added: added, skipped: skipped };
+  };
+
+  window.absAddFromModal = function () {
+    if (!canEdit()) return showToast('Accès refusé', 'error');
+    var emp = document.getElementById('absAddEmp').value, from = document.getElementById('absAddFrom').value, to = document.getElementById('absAddTo').value;
+    var reason = document.getElementById('absAddReason').value.trim(), just = document.getElementById('absAddJust').checked;
+    var r;
+    try { r = window.addAbsenceEntry(emp, from, to, reason, just); } catch (e) { return showToast(e.message, 'error'); }
+    var e = empById(emp);
+    if (!r.added) return showToast('Absence déjà enregistrée pour ' + (to && to !== from ? 'ces dates' : 'cette date'), 'warning');
+    persist('Absence ajoutée', (e.name || e.login) + ' — ' + from + (to && to !== from ? ' au ' + to : '') + (reason ? ' (' + reason + ')' : ''));
+    st.month = from.slice(0, 7);
+    document.getElementById('absAddReason').value = ''; document.getElementById('absAddTo').value = ''; document.getElementById('absAddJust').checked = false;
+    render();
+    showToast(r.added + ' jour(s) d\'absence enregistré(s)' + (r.skipped ? ' · ' + r.skipped + ' déjà présent(s)' : ''), 'success');
+  };
+
+  window.absToggleJustified = function (id) {
+    if (!canEdit()) return showToast('Accès refusé', 'error');
+    var a = (appState.absences || []).find(function (x) { return x.id === id; }); if (!a) return;
+    var m = meta(), cur = !!(m[id] && m[id].justified);
+    m[id] = { justified: !cur, by: (appState.session && appState.session.name) || 'Admin', ts: Date.now() };
+    var e = empById(a.employeeId);
+    persist(cur ? 'Absence marquée non justifiée' : 'Absence justifiée', (e ? (e.name || e.login) : '') + ' — ' + a.date);
+    render();
+  };
+
+  window.deleteAbsence = function (absenceId) {
+    if (!canEdit()) return showToast('Accès refusé', 'error');
+    var a = (appState.absences || []).find(function (x) { return x.id === absenceId; }); if (!a) return;
+    var e = empById(a.employeeId);
+    if (!confirm('Supprimer l\'absence de ' + (e ? (e.name || e.login) : 'ce salarié') + ' du ' + dayLabel(a.date) + ' ?')) return;
+    appState.absences = appState.absences.filter(function (x) { return x.id !== absenceId; });
+    var m = meta(); if (m[absenceId]) delete m[absenceId];
+    persist('Absence supprimée', (e ? (e.name || e.login) : '') + ' — ' + a.date);
+    if (document.getElementById('absenceHistoryModal')) render(); else if (typeof renderCurrentTab === 'function') renderCurrentTab();
+    showToast('Absence supprimée', 'success');
+  };
+})();
 
 // Paiements des salariés : voir assets/js/payroll.js (openPayrollPaymentForm, savePayrollPayment, togglePaymentStatus...)
 
