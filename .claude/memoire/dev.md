@@ -18,3 +18,4 @@
 - 2026-12-13 — `ext.js` enveloppe `markAbsent`, `removeAbsence`, `deleteAbsence`, `addAbsenceEntry` pour recopier les absences dans ExtStore : toute nouvelle fonction qui modifie `appState.absences` doit être ajoutée à cette liste.
 - 2026-12-13 — La paie est dans l'onglet `performance` (Équipe), pas dans un onglet `payroll`.
 - 2026-12-13 — Banc de test : le faux Firebase doit refuser aussi `get()` (pas seulement `onSnapshot`) et exposer `DocumentReference` pour tester l'horodatage.
+- 2026-12-13 — Les agents lisent les vrais chiffres avec `tools/crm-donnees.mjs` (REST Firestore anonyme, lecture seule, filtre par `date` 'AAAA-MM-JJ', cache du jour dans `donnees/` ignoré par git). Si les règles Firestore sont fermées un jour, ce script devra s'authentifier : le mettre à jour en même temps. Dans les ventes, `priceDzd` = prix de vente et `totalDzd` = coût (dollars × taux d'achat).

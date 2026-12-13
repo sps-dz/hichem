@@ -18,3 +18,4 @@
 
 ## Leçons
 - 2026-12-13 — Une seule source pour l'argent : `FinanceCore.movements()` ; si deux écrans diffèrent, chercher un calcul qui ne passe pas par elle.
+- 2026-12-13 — Chiffres réels : `node tools/crm-donnees.mjs resume --mois AAAA-MM` (lecture seule). `priceDzd` = prix de vente, `totalDzd` = coût ; ventes « problème » et ids `tx-emp-` exclues ; paie = lignes `paid`. Soldes de caisse officiels : écran Ma finance (nouveau départ non appliqué par le script).

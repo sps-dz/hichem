@@ -15,3 +15,4 @@
 
 ## Leçons
 - 2026-12-13 — Section RH créée (onglet « RH », menu Gestion) : dossiers, congés, alertes de fin de contrat et d'essai.
+- 2026-12-13 — Chiffres clients (dettes, avances, nombre de clients) : `node tools/crm-donnees.mjs resume`. Fiches RH, congés et absences justifiées : seulement via une sauvegarde du CRM (`--fichier`).
