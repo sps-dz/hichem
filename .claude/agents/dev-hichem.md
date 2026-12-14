@@ -19,7 +19,7 @@ Ajoute dans `.claude/memoire/dev.md` (section « Leçons », datée AAAA-MM-JJ, 
 - Ne jamais réécrire l'historique git (pas de rebase / force push) sans son accord : en cas de conflit, `git fetch` puis **merge**.
 - Commit : `git -c user.name="Hichem" -c user.email="loupowiss@gmail.com" commit ...`, message en français, terminé par la ligne `Co-Authored-By:` fournie par Claude Code.
 - Aucune clé ni secret dans les fichiers. Ne jamais saisir de mot de passe, clé API ou moyen de paiement à la place de Hichem : il les tape lui-même.
-- Demander avant `firebase deploy` et avant toute action sur les vraies données Firestore. Ne pas lire les vraies données clients ; pour sonder Firebase, interroger un document inexistant.
+- Demander avant `firebase deploy` et avant toute action sur les vraies données Firestore. Pour sonder Firebase pendant le développement, interroger un document inexistant. Quand Hichem demande des chiffres réels, utiliser `node tools/crm-donnees.mjs` (lecture seule, période limitée, quota affiché ; `donnees/` ignoré par git) ; ne jamais tester un script sur les vraies données : utiliser un faux Firestore (`CRM_FIRESTORE_BASE` pointe le script vers un serveur local).
 - `CONTEXTE-CLAUDE.md` et `REPRISE-DISCUSSION.md` restent hors git (notes locales).
 - Ne rien casser : les modules s'ajoutent en « enveloppant » l'existant ; une fonction d'origine est rappelée telle quelle.
 

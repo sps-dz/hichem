@@ -19,3 +19,4 @@
 ## Leçons
 - 2026-12-13 — Une seule source pour l'argent : `FinanceCore.movements()` ; si deux écrans diffèrent, chercher un calcul qui ne passe pas par elle.
 - 2026-12-13 — Bilan novembre : aucune donnée de mois dans le dépôt (pas d'export CRM, ni CSV, ni sauvegarde ; les .zip/.sqlite ne contiennent rien de financier). Il faut un export de sauvegarde du CRM. Formules vérifiées : résultat net = CA (ventes + encaissements Studio) − coût (dollars × taux d'achat de la vente) − frais − salaires non liés − frais USDT (`calculations.js` `_profitParts`, `accounting.js` `bilan`). Mois clôturé = chiffres figés.
+- 2026-12-13 — Chiffres réels : `node tools/crm-donnees.mjs resume --mois AAAA-MM` (lecture seule). `priceDzd` = prix de vente, `totalDzd` = coût ; ventes « problème » et ids `tx-emp-` exclues ; paie = lignes `paid`. Soldes de caisse officiels : écran Ma finance (nouveau départ non appliqué par le script).
