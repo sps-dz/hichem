@@ -180,6 +180,20 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // --- Clés employés (étape 2 de la fermeture des règles) ---
+    // Un employé connecté avec SA clé Firebase peut s'enregistrer une seule fois,
+    // non validé. Seul l'admin valide (approved) ou supprime. Pour l'instant ces
+    // clés ne donnent accès à rien d'autre.
+    match /staffKeys/{uid} {
+      allow read: if isAuthenticatedAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['employeeId', 'login', 'name', 'createdAt', 'approved'])
+        && request.resource.data.employeeId is string
+        && request.resource.data.employeeId.size() > 0
+        && request.resource.data.approved == false;
+      allow update, delete: if isAuthenticatedAdmin();
+    }
+
     // Tout le reste : refusé par défaut.
     match /{document=**} {
       allow read, write: if false;

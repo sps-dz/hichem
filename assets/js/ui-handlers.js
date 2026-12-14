@@ -283,6 +283,9 @@ window.handleLoginClick = async function() {
       
       appState.adminUid = emp.uid; 
       appState.session = { type: 'employee', employeeId: emp.id, name: emp.name, login: emp.login, permissions: emp.permissions || {}, loginAt: Date.now() };
+      // Étape 2 sécurité : clé Firebase de l'employé, en arrière-plan, sur une connexion séparée.
+      // Pas d'attente, aucune erreur possible ici : la connexion employé ne change pas.
+      try { if (window.StaffKeys && typeof StaffKeys.ensure === 'function') StaffKeys.ensure(emp, password); } catch (e) {}
       
       if (typeof saveToLocalStorage === 'function') saveToLocalStorage();
       showToast('Connexion employé réussie', 'success');
