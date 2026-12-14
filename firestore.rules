@@ -167,6 +167,19 @@ service cloud.firestore {
       allow delete: if isAuthenticatedAdmin();
     }
 
+    // --- Emails Meta (écrits par le script Google Apps Script avec le compte Google
+    // propriétaire du projet : ces écritures-là passent par IAM, pas par ces règles).
+    // Lecture : admin authentifié uniquement. Modification : admin, et SEULEMENT
+    // les champs de suivi « traité ». Création / suppression depuis le CRM : interdites.
+    match /metaEvents/{docId} {
+      allow read: if isAuthenticatedAdmin();
+      allow update: if isAuthenticatedAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['handled', 'handledBy', 'handledAt', 'handledNote'])
+        && request.resource.data.handled == true;
+      allow create, delete: if false;
+    }
+
     // Tout le reste : refusé par défaut.
     match /{document=**} {
       allow read, write: if false;

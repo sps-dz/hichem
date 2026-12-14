@@ -18,3 +18,5 @@
 - 2026-12-13 — `ext.js` enveloppe `markAbsent`, `removeAbsence`, `deleteAbsence`, `addAbsenceEntry` pour recopier les absences dans ExtStore : toute nouvelle fonction qui modifie `appState.absences` doit être ajoutée à cette liste.
 - 2026-12-13 — La paie est dans l'onglet `performance` (Équipe), pas dans un onglet `payroll`.
 - 2026-12-13 — Banc de test : le faux Firebase doit refuser aussi `get()` (pas seulement `onSnapshot`) et exposer `DocumentReference` pour tester l'horodatage.
+- 2026-12-14 — Emails Meta : script Apps Script `tools/gmail-meta/Code.gs` (règles fixes, 0 IA) écrit dans `metaEvents` via REST + jeton du compte Google (IAM, contourne les règles) ; le CRM (`meta-mail.js`) lit seulement après un curseur `createdAt` gardé en localStorage. Auto limité à pending → in_progress (aucun argent). Dans le HTML des mails Meta, les liens sont en `&amp;b=` (base64) : la regex doit accepter `;b=`.
+- 2026-12-14 — Tests vm : les tableaux créés dans le bac à sable ne sont pas `deepEqual` aux tableaux du test (autre royaume) → comparer après `JSON.parse(JSON.stringify())`.
