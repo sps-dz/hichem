@@ -1260,6 +1260,9 @@ window.handleNewTodoSubmit = function(actionMode, event) {
   const client = (appState.clients || []).find(c => c.id === clientId);
   if (!client) return showToast('Client invalide', 'error');
   if (!offerId) return showToast('Offre invalide', 'error');
+  const pageSel = document.getElementById('todoPageId');
+  if (pageSel && pageSel.dataset.required === '1' && !pageSel.value) return showToast('Choisissez la page du client pour ce sponsor', 'error');
+  const pageId = (pageSel && pageSel.value) || null;
   if (!Number.isFinite(priceDzd) || priceDzd <= 0) return showToast('Prix DZD invalide', 'error');
 
   const isCustom = offerId === '__custom__';
@@ -1313,6 +1316,7 @@ window.handleNewTodoSubmit = function(actionMode, event) {
     id: generateId('todo'),
     clientId: client.id,
     clientName: client.name,
+    pageId,
     offerId: finalOfferId,
     offerName: finalOfferName,
     priceDzd,
@@ -1565,6 +1569,8 @@ window.addPayment = function() {
   if (!client) return showToast('Client introuvable', 'error');
 
   const payment = { id: generateId('pay'), date: getLocalDateString(), clientId: client.id, clientName: client.name, amount, method, note, createdAt: Date.now() };
+  const payPage = document.getElementById('paymentPageId');
+  if (payPage && payPage.value) payment.pageId = payPage.value;
   if (!appState.payments) appState.payments = [];
   appState.payments.push(payment);
   adjustClientUnpaid(client, -amount);

@@ -155,7 +155,7 @@
       startDate: p.startDate, endDate: null, status: 'active',
       budgets: [{ from: p.startDate, usd: budget, prev: null, by: who, at: now }],
       launchedById: p.launchedById || null, launchedByName: p.launchedByName || who,
-      adAccountId: p.adAccountId || null, campaignName: String(p.campaignName || '').trim().slice(0, 120), createdBy: who, createdAt: now, updatedAt: now, summary: null
+      adAccountId: p.adAccountId || null, campaignName: String(p.campaignName || '').trim().slice(0, 120), pageId: p.pageId || null, createdBy: who, createdAt: now, updatedAt: now, summary: null
     };
     await refSponsor(s.id).set(clean(s));
     upsertLocal(sponsors(), s);
@@ -247,6 +247,18 @@
     await refSponsor(sid).update({ campaignName: v, updatedAt: Date.now() });
     s.campaignName = v;
     return v;
+  };
+  // Page du client (suivi par page) : choisie dans #todoPageId (module pages-suivi.js) ; obligatoire si le client a 2 pages ou plus.
+  function pageChoice() {
+    var sel = document.getElementById('todoPageId');
+    if (sel && sel.dataset.required === '1' && !sel.value) throw new Error('Choisissez la page du client pour ce sponsor');
+    return sel && sel.value ? sel.value : null;
+  }
+  window.osSetPage = async function (sid, pageId) {
+    var s = sponsor(sid); if (!s) throw new Error('Sponsor introuvable');
+    var v = pageId || null;
+    await refSponsor(sid).update({ pageId: v, updatedAt: Date.now() });
+    s.pageId = v;
   };
   window.osSaveCampaign = async function (sid) {
     try {
@@ -434,7 +446,7 @@
   window.osToggleMode = function () {
     var form = document.getElementById('newTodoForm'); if (!form) return;
     var open = (form.querySelector('input[name="osMode"]:checked') || {}).value === 'open';
-    var keep = { osModeBox: 1, osOpenFields: 1 };
+    var keep = { osModeBox: 1, osOpenFields: 1, todoPageIdWrap: 1 };
     // Restent visibles : Date (= date de début) + Client, « Lancé par », « Compte publicitaire ». Le reste (offre, prix, paiement, boutons) est masqué.
     Array.prototype.forEach.call(form.children, function (ch) {
       if (keep[ch.id] || ch.querySelector('#todoDate, #todoLaunchedBy, #todoAdAccountId')) return;
@@ -459,6 +471,7 @@
         rate: (document.getElementById('osRate') || {}).value,
         adAccountId: (document.getElementById('todoAdAccountId') || {}).value || null,
         campaignName: (document.getElementById('osCampaign') || {}).value || '',
+        pageId: pageChoice(),
         launchedById: emp ? emp.id : null, launchedByName: emp ? (emp.name || emp.login || 'Employé') : 'Admin'
       });
       X.toast('Sponsor ouvert créé', 'success');
