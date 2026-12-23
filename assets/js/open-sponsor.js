@@ -155,7 +155,7 @@
       startDate: p.startDate, endDate: null, status: 'active',
       budgets: [{ from: p.startDate, usd: budget, prev: null, by: who, at: now }],
       launchedById: p.launchedById || null, launchedByName: p.launchedByName || who,
-      adAccountId: p.adAccountId || null, createdBy: who, createdAt: now, updatedAt: now, summary: null
+      adAccountId: p.adAccountId || null, campaignName: String(p.campaignName || '').trim().slice(0, 120), createdBy: who, createdAt: now, updatedAt: now, summary: null
     };
     await refSponsor(s.id).set(clean(s));
     upsertLocal(sponsors(), s);
@@ -239,6 +239,23 @@
   };
 
   // ------------------------------------------------------------------ 6. arrêt
+  // Nom de la campagne (modifiable à tout moment, même après la clôture ; n'affecte ni les lignes ni la dette).
+  OS.setCampaign = async function (sid, name) {
+    var s = (sponsors().filter(function (x) { return x.id === sid; }))[0];
+    if (!s) throw new Error('Sponsor introuvable');
+    var v = String(name || '').trim().slice(0, 120);
+    await refSponsor(sid).update({ campaignName: v, updatedAt: Date.now() });
+    s.campaignName = v;
+    return v;
+  };
+  window.osSaveCampaign = async function (sid) {
+    try {
+      var el = document.getElementById('osCamp-' + sid);
+      await OS.setCampaign(sid, el ? el.value : '');
+      X.toast('Nom de la campagne enregistré', 'success');
+      if (typeof showTab === 'function') showTab('opensponsors');
+    } catch (e) { X.toast(String(e && e.message || e), 'error'); }
+  };
   OS.stop = async function (sid, endDate) {
     if (ro()) throw new Error('Session en lecture seule');
     var s0 = sponsor(sid); if (!s0) throw new Error('Sponsor introuvable');
@@ -403,6 +420,7 @@
         '<div><label class="block text-sm font-bold text-gray-700 mb-2" for="osBudget">Budget quotidien (USD)</label><input id="osBudget" type="number" min="0.01" step="0.01" inputmode="decimal" class="w-full p-4 border rounded-2xl bg-gray-50" placeholder="ex. 10"></div>' +
         '<div><label class="block text-sm font-bold text-gray-700 mb-2" for="osRate">Taux USD → DZD</label><input id="osRate" type="number" min="1" step="0.01" inputmode="decimal" class="w-full p-4 border rounded-2xl bg-gray-50" value="' + E(typeof getSellRate === 'function' ? getSellRate() : '') + '"></div>' +
       '</div>' +
+      '<div><label class="block text-sm font-bold text-gray-700 mb-2" for="osCampaign">Nom de la campagne</label><input id="osCampaign" type="text" maxlength="120" class="w-full p-4 border rounded-2xl bg-gray-50" placeholder="ex. 3amo plastique"></div>' +
       '<p id="osPreview" class="text-sm text-gray-600"></p>' +
       '<button type="button" onclick="osSubmitCreate()" id="osCreateBtn" class="w-full py-4 bg-gradient-to-r from-indigo-600 to-violet-500 text-white font-black rounded-2xl shadow-lg flex items-center justify-center gap-3"><i class="fas fa-infinity"></i> Créer le sponsor ouvert</button>';
     var ad = document.getElementById('todoAdAccountId'), anchor = ad && ad.closest('#newTodoForm > *');
@@ -440,6 +458,7 @@
         budgetUsd: (document.getElementById('osBudget') || {}).value,
         rate: (document.getElementById('osRate') || {}).value,
         adAccountId: (document.getElementById('todoAdAccountId') || {}).value || null,
+        campaignName: (document.getElementById('osCampaign') || {}).value || '',
         launchedById: emp ? emp.id : null, launchedByName: emp ? (emp.name || emp.login || 'Employé') : 'Admin'
       });
       X.toast('Sponsor ouvert créé', 'success');
@@ -483,7 +502,7 @@
   var STATUS_TXT = { active: 'actif', stopped: 'arrete', closing: 'cloture', closed: 'cloture' };
   function searchText(s) {
     var c = client(s.clientId) || {};
-    return norm([c.name, s.clientName, c.readableId, c.phone, c.phone2, PLATFORMS[s.platform], s.platform, STATUS_TXT[s.status], s.adAccountId, s.createdBy].filter(Boolean).join(' '));
+    return norm([c.name, s.clientName, c.readableId, c.phone, c.phone2, PLATFORMS[s.platform], s.platform, STATUS_TXT[s.status], s.adAccountId, adName(s), s.campaignName, s.createdBy].filter(Boolean).join(' '));
   }
   function matches(text, q) { var w = norm(q).split(/\s+/).filter(Boolean); return w.every(function (x) { return text.indexOf(x) !== -1; }); }
   function searchBox(count) {
@@ -526,19 +545,31 @@
     if (OS.lastCleanupError) return '<div class="mb-4 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm">Clôture automatique suspendue pour un sponsor : la dette du client aurait changé (' + X.fmt(OS.lastCleanupError.before) + ' → ' + X.fmt(OS.lastCleanupError.after) + '). Rien n\'a été effacé. Vérifiez dans Contrôle financier.</div>';
     return '';
   }
+  // Nom du compte publicitaire du sponsor (« Organique » s'il n'y en a pas).
+  function adName(s) {
+    if (!s.adAccountId) return 'Organique';
+    var a = (appState.adAccounts || []).find(function (x) { return x.id === s.adAccountId; });
+    return a ? String(a.name || 'Compte') : 'Inconnu';
+  }
+  function campaignBox(s) {
+    var id = E(s.id), dis = ro() ? ' disabled' : '';
+    return '<div class="mt-2 flex flex-wrap items-center gap-2 text-xs"><span class="text-gray-500">Compte pub : <b>' + E(adName(s)) + '</b></span>' +
+      '<label class="text-gray-500" for="osCamp-' + id + '">Campagne</label><input id="osCamp-' + id + '" type="text" maxlength="120" value="' + E(s.campaignName || '') + '" placeholder="Nom de la campagne" class="p-2 border rounded-lg w-56"' + dis + '>' +
+      (ro() ? '' : '<button type="button" onclick="osSaveCampaign(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg border font-bold">Enregistrer</button>') + '</div>';
+  }
   function listHtml() {
     var list = sponsors().slice().sort(function (a, b) { var o = { active: 0, stopped: 1, closing: 2, closed: 3 }; return (o[a.status] - o[b.status]) || num(b.createdAt) - num(a.createdAt); });
     if (!list.length) return '<div class="text-center py-12 text-gray-400"><i class="fas fa-infinity text-4xl mb-3"></i><p class="font-bold">Aucun sponsor ouvert</p><p class="text-sm">Créez-en un depuis « Nouvelle tâche » en choisissant « Ouvert ».</p></div>';
-    return searchBox() + '<div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl border"><table class="w-full text-sm"><thead><tr class="text-left text-gray-500 text-xs"><th class="p-3">Client</th><th class="p-3">Type</th><th class="p-3">Statut</th><th class="p-3 text-right">Budget actuel</th><th class="p-3 text-right">Total dépensé</th><th class="p-3 text-center">Non confirmés</th><th class="p-3"></th></tr></thead><tbody>' +
+    return searchBox() + '<div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-2xl border"><table class="w-full text-sm"><thead><tr class="text-left text-gray-500 text-xs"><th class="p-3">Client</th><th class="p-3">Campagne</th><th class="p-3">Compte pub</th><th class="p-3">Statut</th><th class="p-3 text-right">Budget actuel</th><th class="p-3 text-right">Total dépensé</th><th class="p-3 text-center">Non confirmés</th><th class="p-3"></th></tr></thead><tbody>' +
       list.map(function (s) {
         var t = totals(s), cb = s.status === 'closed' ? num(s.lastBudgetUsd) : currentBudget(s);
         return '<tr class="border-t" data-osq="' + E(searchText(s)) + '"><td class="p-3 font-bold">' + E((client(s.clientId) || {}).name || s.clientName || 'Client') + '<div class="text-[11px] text-gray-400">' + E(PLATFORMS[s.platform] || '') + ' · depuis le ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : '') + '</div></td>' +
-          '<td class="p-3">' + openBadge + '</td><td class="p-3">' + statusBadge(s) + capBadge(s) + '</td>' +
+          '<td class="p-3">' + (s.campaignName ? E(s.campaignName) : '<span class="text-gray-300">—</span>') + '</td><td class="p-3">' + E(adName(s)) + '</td><td class="p-3">' + statusBadge(s) + capBadge(s) + '</td>' +
           '<td class="p-3 text-right font-mono whitespace-nowrap">' + X.usd(cb) + '<div class="text-[11px] text-gray-400">/ jour</div></td>' +
           '<td class="p-3 text-right font-mono whitespace-nowrap">' + X.usd(t.usd) + '<div class="text-[11px] text-gray-500">' + X.fmt(t.dzd) + '</div></td>' +
           '<td class="p-3 text-center">' + (t.open ? '<span class="font-black text-amber-600">' + t.open + '</span>' : '<span class="text-green-600"><i class="fas fa-check"></i></span>') + '</td>' +
           '<td class="p-3 text-right"><button onclick="osOpen(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-xl border font-bold text-xs">Fiche</button></td></tr>';
-      }).join('') + noMatch(7) + '</tbody></table></div>';
+      }).join('') + noMatch(8) + '</tbody></table></div>';
   }
   function noMatch(cols) { return '<tr id="osNoMatch" class="hidden"><td colspan="' + cols + '" class="p-6 text-center text-gray-400"><i class="fas fa-search mr-1"></i>Aucun sponsor ouvert ne correspond à la recherche.</td></tr>'; }
   function dayRowHtml(d, s, editable) {
@@ -556,7 +587,7 @@
     var t = totals(s), days = daysOf(s.id).slice().reverse(), live = s.status === 'active' || s.status === 'stopped', canEdit = live && !ro();
     var h = '<div class="bg-white dark:bg-gray-800 rounded-2xl border p-5 mb-4"><div class="flex items-start justify-between flex-wrap gap-3"><div><div class="flex items-center gap-2 mb-1">' + openBadge + statusBadge(s) + '</div>' +
       '<h3 class="text-xl font-black text-gray-800 dark:text-white">' + E((client(s.clientId) || {}).name || s.clientName || 'Client') + ' — ' + E(PLATFORMS[s.platform] || '') + '</h3>' +
-      '<p class="text-xs text-gray-500">Début ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : ' · sans date de fin') + ' · taux ' + E(s.rate) + ' DA/$ · créé par ' + E(s.createdBy || '') + '</p></div>' +
+      '<p class="text-xs text-gray-500">Début ' + E(X.fmtDate(s.startDate)) + (s.endDate ? ' · fin ' + E(X.fmtDate(s.endDate)) : ' · sans date de fin') + ' · taux ' + E(s.rate) + ' DA/$ · créé par ' + E(s.createdBy || '') + '</p>' + campaignBox(s) + '</div>' +
       '<div class="grid grid-cols-3 gap-3 text-center"><div><div class="text-[11px] text-gray-500">Budget actuel</div><div class="font-black">' + X.usd(s.status === 'closed' ? s.lastBudgetUsd : currentBudget(s)) + '</div></div><div><div class="text-[11px] text-gray-500">Total</div><div class="font-black">' + X.usd(t.usd) + '</div><div class="text-[11px]">' + X.fmt(t.dzd) + '</div></div><div><div class="text-[11px] text-gray-500">Non confirmés</div><div class="font-black ' + (t.open ? 'text-amber-600' : 'text-green-600') + '">' + t.open + '</div></div></div></div>';
     var cap = capInfo(s);
     if (cap && cap.over) h += '<div class="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"><i class="fas fa-triangle-exclamation mr-1"></i><b>Plafond de dette atteint.</b> Dette du client : ' + E(X.fmt(cap.debt)) + ', plafond : ' + E(X.fmt(cap.limit)) + ' (' + CAP_DAYS + ' jours de budget). Demandez un paiement ou arrêtez le sponsor.</div>';
