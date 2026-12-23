@@ -755,6 +755,17 @@ window.renderClientsTable = function(container) {
  */
 // Date de fin d'une transaction (YYYY-MM-DD) : début + durée (ex. début 10/10, 5 jours → fin 15/10).
 // Retourne '' si aucune durée n'est connue.
+// Cellule « Offre » : nom de l'offre, durée en dessous pour une offre personnalisée, nom de la campagne s'il existe.
+window.sponsorOfferCellHtml = function(t) {
+  if (!t) return '';
+  const custom = String(t.offerId || '').indexOf('custom_offer') === 0;
+  const days = Number(String(t.duration || t.customDurationDays || '').trim());
+  let h = escapeHtml(t.offerName || '') || '-';
+  if (custom && Number.isFinite(days) && days > 0) h += `<div class="text-[11px] font-semibold text-indigo-600 mt-0.5"><i class="far fa-calendar mr-1"></i>Durée : ${days} jour${days > 1 ? 's' : ''}</div>`;
+  if (t.campaignName) h += `<div class="text-[11px] text-gray-500 mt-0.5"><i class="fas fa-bullhorn mr-1"></i>${escapeHtml(t.campaignName)}</div>`;
+  return h;
+};
+
 window.getTransactionEndYmd = function(t) {
   if (!t) return '';
   const toYmdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -830,7 +841,7 @@ window.renderTransactionsTable = function(container) {
                   ${t.validatedByName ? `<div class="text-[10px] text-indigo-500 mt-0.5"><i class="fas fa-check-double mr-1"></i>Validée par ${escapeHtml(t.validatedByName)}</div>` : ''}
                 </td>
                 <td class="p-4 font-bold">${escapeHtml(t.clientName)}</td>
-                <td class="p-4 text-gray-600">${escapeHtml(t.offerName)}</td>
+                <td class="p-4 text-gray-600">${sponsorOfferCellHtml(t)}</td>
                 <td class="p-4 text-gray-600">
                   <span class="px-2 py-1 rounded-full text-[10px] font-black ${t.adAccountId ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}">
                     ${t.adAccountId ? (escapeHtml((appState.adAccounts || []).find(a => a.id === t.adAccountId)?.name) || 'Inconnu') : 'Organique'}
@@ -1615,7 +1626,7 @@ window.renderTodoTable = function(container) {
                 </td>
                 <td class="p-4 text-gray-500 dark:text-gray-400">${formatDate(t.date)}</td>
                 <td class="p-4 font-bold text-gray-800 dark:text-gray-200">${escapeHtml(t.clientName) || '-'}</td>
-                <td class="p-4 text-gray-600 dark:text-gray-400">${escapeHtml(t.offerName) || '-'}</td>
+                <td class="p-4 text-gray-600 dark:text-gray-400">${sponsorOfferCellHtml(t)}</td>
                 <td class="p-4 font-mono">${safeToFixed(t.amount, 2)} $</td>
                 <td class="p-4 font-black text-indigo-600">${formatCurrency(t.priceDzd)}</td>
                 <td class="p-4 text-center">
@@ -1770,6 +1781,10 @@ window.renderNewTodoForm = function(container) {
             <option value="">-- Aucun compte (Organique) --</option>
             ${adAccounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${escapeHtml(a.platform)})</option>`).join('')}
           </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-2" for="todoCampaignName">Nom de la campagne</label>
+          <input type="text" id="todoCampaignName" maxlength="120" placeholder="Ex: 3amo plastique" class="w-full p-4 border rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50">
         </div>
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-2">Offre</label>

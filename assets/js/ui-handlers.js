@@ -1317,6 +1317,7 @@ window.handleNewTodoSubmit = function(actionMode, event) {
     clientId: client.id,
     clientName: client.name,
     pageId,
+    campaignName: (document.getElementById('todoCampaignName')?.value || '').trim().slice(0, 120),
     offerId: finalOfferId,
     offerName: finalOfferName,
     priceDzd,
@@ -2371,6 +2372,8 @@ window.editTransaction = function(id) {
           (appState.adAccounts || []).map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${escapeHtml(a.platform)})</option>`).join('');
       adAccountSelect.value = t.adAccountId || '';
   }
+  const campEl = document.getElementById('editTxCampaignName');
+  if (campEl) campEl.value = t.campaignName || '';
   
   openModal('editTransactionModal');
 };
@@ -2386,6 +2389,7 @@ window.saveEditTransaction = function() {
   const durationStr = document.getElementById('editTxDuration').value || '';
   const paid = document.getElementById('editTxPaid').checked;
   const adAccountId = document.getElementById('editTxAdAccountId')?.value || null;
+  t.campaignName = (document.getElementById('editTxCampaignName')?.value || '').trim().slice(0, 120);
 
   if (!amount || !priceDzd) { showToast('Valeurs invalides', 'error'); return; }
   
