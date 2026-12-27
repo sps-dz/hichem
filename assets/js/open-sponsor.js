@@ -17,7 +17,7 @@
 //     La ligne ET la dette du client sont écrites dans UNE MÊME transaction Firestore : une seule session « gagne »,
 //     donc la dette n'est jamais ajoutée deux fois ni perdue, même avec plusieurs membres connectés.
 //
-//  TAUX : modifiable par l'administrateur seulement, tant que le sponsor n'est pas clôturé (globalité, ou jours à venir seulement) ; historique dans
+//  TAUX : modifiable tant que le sponsor n'est pas clôturé (globalité, ou jours à venir seulement) ; historique dans
 //  openSponsors.rates. Le montant de la vente de clôture reste la somme des lignes.
 //
 //  IDEMPOTENCE : identifiant de ligne déterministe osd_<sponsorId>_<AAAAMMJJ> + création en transaction.
@@ -258,7 +258,6 @@
   var RATE_MIN = 100, RATE_MAX = 1000, MAX_RATE_ROWS = 400;                            // une transaction Firestore : 500 écritures
   function checkRate(s, rate, scope) {
     if (ro()) throw new Error('Session en lecture seule');
-    if (!isAdminAuth()) throw new Error('Changement de taux réservé à l\'administrateur');   // décision de Hichem, 27/12
     if (!s) throw new Error('Sponsor introuvable');
     if (s.status === 'closed' || s.status === 'closing') throw new Error('Sponsor clôturé : le taux ne change plus');
     if (scope !== 'all' && scope !== 'future') throw new Error('Choisissez « la globalité » ou « les jours à venir »');
@@ -708,7 +707,7 @@
     if (s.status === 'active' && !ro()) h += '<div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">' +
       '<div class="min-w-0 p-3 rounded-xl bg-gray-50 border"><label class="text-xs font-bold text-gray-600" for="osNewBudget">Nouveau budget quotidien (USD), effectif le ' + E(X.fmtDate(X.addDays(today(), 1))) + '</label><div class="flex gap-2 mt-1"><input id="osNewBudget" type="number" min="0.01" step="0.01" inputmode="decimal" class="flex-1 min-w-0 p-2 border rounded-lg" placeholder="' + E(currentBudget(s)) + '"><button onclick="osBudget(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg bg-indigo-600 text-white font-bold text-xs">Modifier</button></div></div>' +
       '<div class="min-w-0 p-3 rounded-xl bg-red-50 border border-red-100"><label class="text-xs font-bold text-red-700" for="osEnd">Date de fin (dernier jour facturé)</label><div class="flex flex-wrap gap-2 mt-1"><input id="osEnd" type="date" value="' + E(today()) + '" max="' + E(today()) + '" class="flex-1 min-w-[9rem] p-2 border rounded-lg"><button onclick="osStop(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg bg-red-600 text-white font-bold text-xs">Arrêter le sponsor</button></div></div></div>';
-    if (live && !ro() && isAdminAuth()) h += rateBox(s);
+    if (live && !ro()) h += rateBox(s);
     if (s.status === 'stopped') h += '<p class="mt-3 text-xs text-gray-600"><i class="fas fa-clock mr-1"></i>Arrêté le ' + E(X.fmtDate(s.stopDate)) + ' par ' + E(s.stoppedBy || '') + '. Clôture automatique à partir du ' + E(X.fmtDate(X.addDays(s.stopDate, GRACE_DAYS))) + ' (jours non confirmés validés au montant estimé, puis remplacés par une vente récapitulative).</p>';
     h += '</div>';
     if (s.summary) {

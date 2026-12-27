@@ -176,13 +176,12 @@ test('Historique : les sponsors ouverts apparaissent une fois, sans entrer dans 
   assert.equal(OS.historyRows().length, 0, 'clôturé : seule la vente récapitulative reste');
 });
 
-test('employé : aperçu et changement de taux refusés, rien n\'est écrit', async () => {
+test('employé : il peut changer le taux, comme l\'admin', async () => {
   const { OS, db, appState } = await launched();
   appState.session = { type: 'employee', employeeId: 'emp_fictif', name: 'Employé Fictif' };
-  const before = JSON.stringify(db.data);
-  for (const scope of ['all', 'future']) {
-    await assert.rejects(OS.previewRate('os_1', 260, scope), /administrateur/);
-    await assert.rejects(OS.changeRate('os_1', 260, scope), /administrateur/);
-  }
-  assert.equal(JSON.stringify(db.data), before);
+  await OS.changeRate('os_1', 260, 'all', await OS.previewRate('os_1', 260, 'all'));
+  assert.equal(debt(db), 7800);
+  await OS.changeRate('os_1', 270, 'future', await OS.previewRate('os_1', 270, 'future'));
+  assert.equal(db.data.openSponsors.os_1.rate, 270);
+  assert.equal(debt(db), 7800);
 });
