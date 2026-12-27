@@ -175,3 +175,14 @@ test('Historique : les sponsors ouverts apparaissent une fois, sans entrer dans 
   assert.equal(appState.transactions.length, 1);
   assert.equal(OS.historyRows().length, 0, 'clôturé : seule la vente récapitulative reste');
 });
+
+test('employé : aperçu et changement de taux refusés, rien n\'est écrit', async () => {
+  const { OS, db, appState } = await launched();
+  appState.session = { type: 'employee', employeeId: 'emp_fictif', name: 'Employé Fictif' };
+  const before = JSON.stringify(db.data);
+  for (const scope of ['all', 'future']) {
+    await assert.rejects(OS.previewRate('os_1', 260, scope), /administrateur/);
+    await assert.rejects(OS.changeRate('os_1', 260, scope), /administrateur/);
+  }
+  assert.equal(JSON.stringify(db.data), before);
+});
