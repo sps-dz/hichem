@@ -153,9 +153,10 @@
   OS.create = async function (p) {
     if (ro()) throw new Error('Session en lecture seule');
     var c = client(p.clientId); if (!c) throw new Error('Client invalide');
-    var budget = num(p.budgetUsd), rate = num(p.rate);
+    var own = !!(window.NosComptes && window.NosComptes.isOwn(c.id));
+    var budget = num(p.budgetUsd), rate = own ? 0 : num(p.rate);   // nos comptes : rien à facturer
     if (!(budget > 0)) throw new Error('Budget quotidien invalide');
-    if (!(rate > 0)) throw new Error('Taux USD→DZD invalide');
+    if (!own && !(rate > 0)) throw new Error('Taux USD→DZD invalide');
     if (!X.isYmd(p.startDate) || X.addDays(p.startDate, 0) !== p.startDate) throw new Error('Date de début invalide');
     if (X.daysBetween(p.startDate, today()) > MAX_DAYS) throw new Error('Date de début trop ancienne');
     if (!PLATFORMS[p.platform]) throw new Error('Plateforme invalide');
@@ -163,12 +164,13 @@
     var now = Date.now(), who = X.actor();
     var s = {
       id: X.uid('os'), uid: uid, mode: 'open', clientId: c.id, clientName: c.name || '', platform: p.platform,
-      rate: rate, buyRate: (typeof getBuyRate === 'function') ? num(getBuyRate()) || null : null,
+      rate: rate, buyRate: own ? window.NosComptes.buyRate() || null : (typeof getBuyRate === 'function') ? num(getBuyRate()) || null : null,
       startDate: p.startDate, endDate: null, status: 'active',
       budgets: [{ from: p.startDate, usd: budget, prev: null, by: who, at: now }],
       launchedById: p.launchedById || null, launchedByName: p.launchedByName || who,
       adAccountId: p.adAccountId || null, campaignName: String(p.campaignName || '').trim().slice(0, 120), pageId: p.pageId || null, createdBy: who, createdAt: now, updatedAt: now, summary: null
     };
+    if (own) s.ownAccount = true;
     await refSponsor(s.id).set(clean(s));
     upsertLocal(sponsors(), s);
     X.log('Sponsor ouvert créé', (c.name || '') + ' — ' + PLATFORMS[s.platform] + ' ' + budget + ' $/jour (taux ' + rate + ')');
@@ -431,7 +433,7 @@
         customDurationDays: rows.length, adAccountId: s.adAccountId || null,
         employeeId: s.launchedById || null, employeeName: s.launchedById ? s.launchedByName : null, launchedById: s.launchedById || null, launchedByName: s.launchedByName || 'Admin',
         buyRate: num(s.buyRate) || ((typeof getBuyRate === 'function') ? num(getBuyRate()) || null : null),
-        openSponsor: true, openSponsorId: s.id, openFrom: from, openTo: to, openRate: closeRate, openRateMixed: mixed, openDays: rows.length, uid: s.uid
+        openSponsor: true, openSponsorId: s.id, ownAccount: !!s.ownAccount, openFrom: from, openTo: to, openRate: closeRate, openRateMixed: mixed, openDays: rows.length, uid: s.uid
       };
       if (ledger()) {
         var inL = FinanceCore.inLedger, daysPart = rows.reduce(function (a, d) { return a + (inL(d) ? num(d.dzd) : 0); }, 0);
@@ -541,6 +543,9 @@
   }
   function preview() {
     var b = num((document.getElementById('osBudget') || {}).value), r = num((document.getElementById('osRate') || {}).value), el = document.getElementById('osPreview');
+    var own = !!(window.NosComptes && window.NosComptes.isOwn((document.getElementById('todoClientId') || {}).value)), rateEl = document.getElementById('osRate');
+    if (rateEl) rateEl.parentNode.classList.toggle('hidden', own);
+    if (own) { if (el) el.textContent = 'Compte à nous : pas de facturation ni de dette, le coût est compté en charge.'; return; }
     if (el) el.textContent = b > 0 && r > 0 ? 'Soit ' + X.fmt(dzdOf(b, r)) + ' par jour ajoutés à la dette du client (estimation, ajustée à la confirmation).' : '';
   }
   window.osToggleMode = function () {
@@ -707,7 +712,7 @@
     if (s.status === 'active' && !ro()) h += '<div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">' +
       '<div class="min-w-0 p-3 rounded-xl bg-gray-50 border"><label class="text-xs font-bold text-gray-600" for="osNewBudget">Nouveau budget quotidien (USD), effectif le ' + E(X.fmtDate(X.addDays(today(), 1))) + '</label><div class="flex gap-2 mt-1"><input id="osNewBudget" type="number" min="0.01" step="0.01" inputmode="decimal" class="flex-1 min-w-0 p-2 border rounded-lg" placeholder="' + E(currentBudget(s)) + '"><button onclick="osBudget(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg bg-indigo-600 text-white font-bold text-xs">Modifier</button></div></div>' +
       '<div class="min-w-0 p-3 rounded-xl bg-red-50 border border-red-100"><label class="text-xs font-bold text-red-700" for="osEnd">Date de fin (dernier jour facturé)</label><div class="flex flex-wrap gap-2 mt-1"><input id="osEnd" type="date" value="' + E(today()) + '" max="' + E(today()) + '" class="flex-1 min-w-[9rem] p-2 border rounded-lg"><button onclick="osStop(\'' + J(s.id) + '\')" class="px-3 py-2 rounded-lg bg-red-600 text-white font-bold text-xs">Arrêter le sponsor</button></div></div></div>';
-    if (live && !ro()) h += rateBox(s);
+    if (live && !ro() && !s.ownAccount) h += rateBox(s);
     if (s.status === 'stopped') h += '<p class="mt-3 text-xs text-gray-600"><i class="fas fa-clock mr-1"></i>Arrêté le ' + E(X.fmtDate(s.stopDate)) + ' par ' + E(s.stoppedBy || '') + '. Clôture automatique à partir du ' + E(X.fmtDate(X.addDays(s.stopDate, GRACE_DAYS))) + ' (jours non confirmés validés au montant estimé, puis remplacés par une vente récapitulative).</p>';
     h += '</div>';
     if (s.summary) {

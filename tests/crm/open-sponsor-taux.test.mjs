@@ -68,7 +68,7 @@ function crm({ ledger = false } = {}) {
   vm.runInContext(SRC, ctx);
   const OS = win.OpenSponsor;
   OS.ready = true;
-  return { OS, db, appState };
+  return { OS, db, appState, win };
 }
 
 const days = (db) => Object.values(db.data.openSponsorDays || {}).sort((a, b) => a.date.localeCompare(b.date));
@@ -184,4 +184,17 @@ test('employé : il peut changer le taux, comme l\'admin', async () => {
   await OS.changeRate('os_1', 270, 'future', await OS.previewRate('os_1', 270, 'future'));
   assert.equal(db.data.openSponsors.os_1.rate, 270);
   assert.equal(debt(db), 7800);
+});
+
+test('compte à nous : sponsor ouvert jusqu\'à la clôture, sans dette ni prix, marqué « à nous »', async () => {
+  const c = crm();
+  c.win.NosComptes = { isOwn: (id) => id === 'c1', buyRate: () => 240 };
+  await c.OS.create({ clientId: 'c1', budgetUsd: 10, startDate: '2026-12-07', platform: 'meta' });
+  assert.deepEqual(days(c.db).map((d) => [d.usd, d.dzd, d.debtApplied]), [[10, 0, 0], [10, 0, 0], [10, 0, 0]]);
+  await c.OS.stop('os_1', '2026-12-09');
+  c.OS._test.today = '2026-12-20';
+  await c.OS.run();
+  const tx = c.db.data.transactions['tx-os-os_1'];
+  assert.deepEqual([tx.priceDzd, tx.amount, tx.buyRate, tx.ownAccount, tx.paid], [0, 30, 240, true, false]);
+  assert.equal(debt(c.db), 0);
 });

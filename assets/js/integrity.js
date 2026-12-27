@@ -63,7 +63,7 @@
       if (t.status === 'completed' && (t.totalDzd || t.dollarAmount)) return;   // ancien format : voir l'onglet « Anciennes ventes »
       var why = [];
       if (!t.clientId || !cl[t.clientId]) why.push(t.clientId ? 'client introuvable' : 'sans client');
-      if (!(num(t.priceDzd) > 0)) why.push('sans prix');
+      if (!(num(t.priceDzd) > 0) && !(window.isOwnSale && isOwnSale(t))) why.push('sans prix');
       if (t.amount === undefined || t.amount === null || t.amount === '' || !isFinite(Number(t.amount))) why.push('sans montant $');
       if (!t.offerName) why.push('sans offre');
       if (!X.isYmd(t.date)) why.push('date invalide');
@@ -76,7 +76,7 @@
     (appState.todoTransactions || []).forEach(function (t) {
       if (!t) return; var why = [];
       if (!t.clientId || !cl[t.clientId]) why.push('client introuvable');
-      if (!(num(t.priceDzd) > 0)) why.push('sans prix');
+      if (!(num(t.priceDzd) > 0) && !(window.isOwnSale && isOwnSale(t))) why.push('sans prix');
       if (why.length) out.push({ kind: 'todo', id: t.id, label: (t.clientName || '—') + ' · ' + (t.offerName || '—') + ' (To-Do)', date: t.date, amount: t.priceDzd, why: why });
     });
     var seen = {};

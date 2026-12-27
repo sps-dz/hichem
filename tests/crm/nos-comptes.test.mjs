@@ -1,54 +1,52 @@
-// Tests de nos-comptes.js : données fictives, Firestore simulé, aucun accès au vrai projet.
+// Tests de « Nos comptes » : données fictives, aucun accès au vrai projet.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const SRC = fs.readFileSync(new URL('../../assets/js/nos-comptes.js', import.meta.url), 'utf8');
+const read = (f) => fs.readFileSync(new URL('../../assets/js/' + f, import.meta.url), 'utf8');
 
 function crm() {
-  const data = {};
-  const db = { collection: (c) => ({ doc: (id) => ({ set: async (d) => { (data[c] = data[c] || {})[id] = d; } }) }) };
-  const appState = { products: [], usdtExpenses: [], usdPurchases: [{ id: 'u1', date: '2026-12-01', rate: 232 }], globalConfig: { rates: { buy: 240 } }, session: null };
+  const appState = { clients: [{ id: 'c1', name: 'Client Fictif' }], transactions: [], usdPurchases: [{ id: 'u1', date: '2026-12-01', rate: 232 }], expenses: [], globalConfig: { rates: { buy: 240 } }, session: null };
   let n = 0;
-  const X = { esc: (s) => String(s ?? ''), js: (s) => String(s), fmt: (v) => v + ' DA', usd: (v) => v + ' $', fmtDate: (d) => d, today: () => '2026-12-27', isYmd: (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || ''),
-    addDays: (y, k) => new Date(Date.parse(y + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10), uid: (p) => p + '_' + (++n), actor: () => 'Fictif', log() {}, toast() {} };
+  const X = { esc: (s) => String(s ?? ''), js: String, fmt: (v) => v + ' DA', usd: (v) => v + ' $', fmtDate: String, today: () => '2026-12-27', uid: (p) => p + '_' + (++n), save() {}, log() {}, toast() {}, txRate: (t) => t.buyRate || 240 };
   const window = { Ext: X };
-  const ctx = { window, Ext: X, appState, getDb: () => db, auth: { currentUser: { uid: 'u1' } }, document: { addEventListener() {}, getElementById: () => null } };
-  window.auth = ctx.auth;
-  vm.createContext(ctx); vm.runInContext(SRC, ctx);
-  return { NC: window.NosComptes, appState, data };
+  const ctx = { window, Ext: X, appState, document: { addEventListener() {}, getElementById: () => null }, getTransactionBuyRate: X.txRate, getLegacyBuyRate: () => 240 };
+  vm.createContext(ctx);
+  vm.runInContext(read('nos-comptes.js'), ctx);
+  ctx.isOwnSale = window.isOwnSale;
+  vm.runInContext(read('calculations.js'), ctx);
+  return { NC: window.NosComptes, window, appState };
 }
+const RANGE = ['2026-12-01', '2026-12-31'];
 
-test('lancer un sponsor sur notre compte : charge = dollars × taux d\'achat, sans vente ni dette', async () => {
-  const { NC, appState, data } = crm();
-  const a = await NC.addAccount('Compte Fictif', '@fictif');
-  const e = await NC.launch(a.id, '12,5', '2026-12-27');
-  assert.deepEqual([e.amount, e.buyRate, e.costDzd, e.category, e.note, e.uid], [12.5, 240, 3000, 'Pub pour nous', 'Pub pour nous — Compte Fictif', 'u1']);
-  assert.equal(data.usdtExpenses[e.id].costDzd, 3000);
-  assert.deepEqual(Object.keys(data).sort(), ['products', 'usdtExpenses']);
-  assert.equal(appState.usdtExpenses.length, 1);
+test('sponsor sur notre compte : même bénéfice net qu\'un coût, classé en charge, sans vente', () => {
+  const { NC, window, appState } = crm();
+  const a = NC.addAccount('Compte Fictif', '@fictif');
+  assert.ok(NC.isOwn(a.id));
+  assert.ok(!NC.isOwn('c1'));
+  appState.transactions = [
+    { id: 't1', clientId: 'c1', date: '2026-12-10', priceDzd: 3000, amount: 10, buyRate: 240 },
+    { id: 't2', clientId: a.id, date: '2026-12-11', priceDzd: 0, amount: 5, buyRate: 240, ownAccount: true },
+  ];
+  const p = window.getProfitSummaryYmd(...RANGE);
+  assert.deepEqual([p.revenue, p.cost, p.usdtExpensesDzd, p.netProfit, p.txCount], [3000, 2400, 1200, -600, 1]);
+  assert.equal(NC.history()[0].dzd, 1200);
+  appState.transactions.push({ id: 't0', clientId: a.id, date: '2026-11-05', priceDzd: 0, amount: 2, buyRate: 240, ownAccount: true },
+    { id: 't9', clientId: 'c1', date: '2026-11-06', priceDzd: 2000, amount: 8, buyRate: 240 },
+    { id: 't8', clientId: 'c1', date: '2026-11-29', priceDzd: 9999, amount: 1, buyRate: 240 });   // après le 27 : hors comparaison
+  appState.openSponsors = [{ id: 's1', clientId: a.id, ownAccount: true, status: 'active', buyRate: 240 }];
+  appState.openSponsorDays = [{ sponsorId: 's1', date: '2026-12-26', usd: 1 }];
+  const r = NC.roi('2026-12-27');
+  assert.deepEqual([r.now.dzd, r.now.ventes, r.prev.dzd, r.prev.ventes], [1440, 3000, 480, 2000]);
+  assert.match(NC.html(), /Retour sur investissement/);
+  appState.session = { type: 'employee' };
+  assert.doesNotMatch(NC.html(), /1200|DA</);
 });
 
-test('employé : réglages illisibles → dernier achat de dollars ; il ne voit pas les DA', async () => {
+test('nom déjà utilisé refusé ; taux d\'achat illisible → dernier achat de dollars', () => {
   const { NC, appState } = crm();
-  appState.session = { type: 'employee' }; appState.globalConfig = null;
-  const a = await NC.addAccount('Compte Fictif');
-  assert.equal((await NC.launch(a.id, 10, '2026-12-27')).costDzd, 2320);
-  assert.doesNotMatch(NC.html(), /2320|DA</);
-  appState.usdPurchases = [];
-  await assert.rejects(NC.launch(a.id, 10, '2026-12-27'), /Taux d'achat inconnu/);
-});
-
-test('refus et annulation', async () => {
-  const { NC, appState, data } = crm();
-  const a = await NC.addAccount('Compte Fictif');
-  await assert.rejects(NC.addAccount('compte fictif'), /existe/);
-  for (const [usd, date] of [[0, '2026-12-27'], [-3, '2026-12-27'], [5, '2026-12-28'], [5, '2026-02-30']]) await assert.rejects(NC.launch(a.id, usd, date));
-  appState.globalConfig.ext = { closures: { '2026-11': { locked: true } } };
-  await assert.rejects(NC.launch(a.id, 5, '2026-11-30'), /clôturé/);
-  const e = await NC.launch(a.id, 5, '2026-12-20');
-  await NC.cancel(e.id);
-  assert.equal(data.usdtExpenses[e.id]._deleted, true);
-  assert.equal(NC.spends(a.id).length, 0);
+  assert.throws(() => NC.addAccount('client fictif'), /existe/);
+  appState.globalConfig = null;
+  assert.equal(NC.buyRate(), 232);
 });

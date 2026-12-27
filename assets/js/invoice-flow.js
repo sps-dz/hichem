@@ -72,7 +72,7 @@
   function closeDialog() { var el = document.getElementById('invoiceSendDialog'); if (el) el.remove(); _cur = null; }
 
   window.promptInvoiceSend = function (txId, launcher) {
-    var tx = findTx(txId); if (!tx) return;
+    var tx = findTx(txId); if (!tx || (window.isOwnSale && isOwnSale(tx))) return;   // nos comptes : pas de facture
     launcher = launcher || launcherOf(tx);
     var optional = invoiceOptionalFor(launcher), required = !optional;
     tx.invoiceRequired = required; stampNumber(tx); X.save();

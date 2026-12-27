@@ -192,6 +192,8 @@ function _profitParts(start, end, splitRecurring) {
   (appState.transactions || []).forEach(t => {
     if (!_isSaleRow(t) || !inRangeYmd(t.date, start, end)) return;
     const price = Number(t.priceDzd || 0), amt = Number(t.amount || 0);
+    // « Nos comptes » (pub pour nous) : ni vente ni chiffre d'affaires, le coût est une charge
+    if (window.isOwnSale && isOwnSale(t)) { usdtExpensesDzd += (Number.isFinite(amt) ? amt : 0) * getTransactionBuyRate(t); return; }
     revenue += Number.isFinite(price) ? price : 0;
     cost += (Number.isFinite(amt) ? amt : 0) * getTransactionBuyRate(t);
     if (price > 0) txCount += 1;
