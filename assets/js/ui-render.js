@@ -788,7 +788,9 @@ window.renderTransactionsTable = function(container) {
   const key = 'transactions';
   const pageSize = 15;
   const query = (ui.filters[key] || '').trim().toLowerCase();
-  const all = [...(appState.transactions || [])].sort((a, b) => toTs(b) - toTs(a));
+  // Sponsors ouverts : lignes d'affichage seulement (hors appState.transactions, donc hors totaux et hors export).
+  const openRows = window.OpenSponsor && OpenSponsor.historyRows ? OpenSponsor.historyRows() : [];
+  const all = [...(appState.transactions || []), ...openRows].sort((a, b) => toTs(b) - toTs(a));
   const filtered = query
     ? all.filter(t => {
         const adAccName = t.adAccountId ? ((appState.adAccounts || []).find(a => a.id === t.adAccountId)?.name || '') : 'organique';
@@ -832,7 +834,7 @@ window.renderTransactionsTable = function(container) {
             </tr>
           </thead>
           <tbody class="divide-y">
-            ${pageItems.map(t => `
+            ${pageItems.map(t => t._openSponsor ? OpenSponsor.historyRowHtml(t) : `
               <tr class="hover:bg-gray-50">
                 <td class="p-4 whitespace-nowrap">
                   <div class="text-gray-700 font-semibold">${formatDate(t.date)}</div>
