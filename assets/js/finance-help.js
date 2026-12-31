@@ -118,7 +118,7 @@
       container.querySelectorAll('tbody tr').forEach(function (tr) {
         var b = tr.querySelector('button[onclick^="editTransaction"]'); if (!b) return;
         var m = String(b.getAttribute('onclick')).match(/'([^']+)'/), t = m && byId[m[1]]; if (!t || t.status === 'completed') return;
-        if (!(num(t.priceDzd) > 0)) { var td = tr.children[5]; if (td) td.insertAdjacentHTML('beforeend', '<div class="text-[11px] font-bold text-red-600">prix manquant</div>'); }
+        if (!(num(t.priceDzd) > 0) && !(window.isOwnSale && isOwnSale(t))) { var td = tr.children[5]; if (td) td.insertAdjacentHTML('beforeend', '<div class="text-[11px] font-bold text-red-600">prix manquant</div>'); }
       });
     } catch (e) {}
   });

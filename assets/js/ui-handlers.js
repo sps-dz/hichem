@@ -1249,6 +1249,13 @@ window.deleteOffer = function(id) {
 window.handleNewTodoSubmit = function(actionMode, event) {
   if (event) event.preventDefault();
   const form = document.getElementById('newTodoForm');
+  // « Nos comptes » : pas de prix ni de paiement
+  const own = !!(window.NosComptes && window.NosComptes.isOwn(document.getElementById('todoClientId')?.value));
+  if (own) {
+    const p = document.getElementById('todoPrice'), pd = document.getElementById('todoPaid');
+    if (p) p.value = '0';
+    if (pd) pd.checked = false;
+  }
   if (form && !form.checkValidity()) {
     form.reportValidity();
     return;
@@ -1263,7 +1270,10 @@ window.handleNewTodoSubmit = function(actionMode, event) {
   const client = (appState.clients || []).find(c => c.id === clientId);
   if (!client) return showToast('Client invalide', 'error');
   if (!offerId) return showToast('Offre invalide', 'error');
-  if (!Number.isFinite(priceDzd) || priceDzd <= 0) return showToast('Prix DZD invalide', 'error');
+  const pageSel = document.getElementById('todoPageId');
+  if (pageSel && pageSel.dataset.required === '1' && !pageSel.value) return showToast('Choisissez la page du client pour ce sponsor', 'error');
+  const pageId = (pageSel && pageSel.value) || null;
+  if (!own && (!Number.isFinite(priceDzd) || priceDzd <= 0)) return showToast('Prix DZD invalide', 'error');
 
   const isCustom = offerId === '__custom__';
   const offer = isCustom ? null : (appState.offers || []).find(o => o.id === offerId);
@@ -1316,6 +1326,8 @@ window.handleNewTodoSubmit = function(actionMode, event) {
     id: generateId('todo'),
     clientId: client.id,
     clientName: client.name,
+    pageId,
+    campaignName: (document.getElementById('todoCampaignName')?.value || '').trim().slice(0, 120),
     offerId: finalOfferId,
     offerName: finalOfferName,
     priceDzd,
@@ -1333,8 +1345,9 @@ window.handleNewTodoSubmit = function(actionMode, event) {
     launchedById: launchedBy.id,
     launchedByName: launchedBy.name,
     // Taux d'achat USD figé à la date de la vente (la marge de cette vente ne bouge plus si le taux change)
-    buyRate: (typeof getBuyRate === 'function') ? Number(getBuyRate()) || undefined : undefined
+    buyRate: own ? window.NosComptes.buyRate() || undefined : (typeof getBuyRate === 'function') ? Number(getBuyRate()) || undefined : undefined
   };
+  if (own) todo.ownAccount = true;
 
   if (actionMode === 'direct') {
     if (!appState.transactions) appState.transactions = [];
@@ -1568,6 +1581,8 @@ window.addPayment = function() {
   if (!client) return showToast('Client introuvable', 'error');
 
   const payment = { id: generateId('pay'), date: getLocalDateString(), clientId: client.id, clientName: client.name, amount, method, note, createdAt: Date.now() };
+  const payPage = document.getElementById('paymentPageId');
+  if (payPage && payPage.value) payment.pageId = payPage.value;
   if (!appState.payments) appState.payments = [];
   appState.payments.push(payment);
   adjustClientUnpaid(client, -amount);
@@ -2368,6 +2383,8 @@ window.editTransaction = function(id) {
           (appState.adAccounts || []).map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${escapeHtml(a.platform)})</option>`).join('');
       adAccountSelect.value = t.adAccountId || '';
   }
+  const campEl = document.getElementById('editTxCampaignName');
+  if (campEl) campEl.value = t.campaignName || '';
   
   openModal('editTransactionModal');
 };
@@ -2383,8 +2400,9 @@ window.saveEditTransaction = function() {
   const durationStr = document.getElementById('editTxDuration').value || '';
   const paid = document.getElementById('editTxPaid').checked;
   const adAccountId = document.getElementById('editTxAdAccountId')?.value || null;
+  t.campaignName = (document.getElementById('editTxCampaignName')?.value || '').trim().slice(0, 120);
 
-  if (!amount || !priceDzd) { showToast('Valeurs invalides', 'error'); return; }
+  if (!amount || (!priceDzd && !(window.isOwnSale && isOwnSale(t)))) { showToast('Valeurs invalides', 'error'); return; }
   
   const oldPrice = t.priceDzd || 0;
   const oldPaid = !!t.paid;
